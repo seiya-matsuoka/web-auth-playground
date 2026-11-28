@@ -116,6 +116,9 @@ npm.cmd run verify
 `main` 向け PR の GitHub Actions も、`npm ci` の後に同じ `npm run verify` を実行する。
 DB への疎通は、[PostgreSQL の起動と疎通確認](#postgresql-の起動と疎通確認) の手順でローカル環境から確認する。
 
+Windows で標準の Turbopack ビルドが `argon2` のジャンクション作成時にアクセス拒否となる場合は、`npm.cmd run check` と `npm.cmd run build -- --webpack` で切り分ける。
+標準ビルド、Webpack での代替ビルド、GitHub Actions の結果は、それぞれの実行結果を報告する。
+
 ## VS Code のワークスペース設定
 
 リポジトリのフォルダーを開くと、`.vscode/settings.json` の設定が適用される。
@@ -123,4 +126,6 @@ Prettier 拡張機能で保存時に整形し、改行コードを LF にそろ�
 明示的に保存すると、ESLint 拡張機能が自動修正し、JavaScript・TypeScript・TSX の import を VS Code が整理する。
 TypeScript のバージョンを選ぶときは、`node_modules/typescript/lib` を参照するワークスペース版を使用する。
 Tailwind CSS IntelliSense 拡張機能を使うと、`src/app/globals.css` を Tailwind CSS の言語モードで扱える。
+SQL ファイルを整形する場合は、ワークスペース設定で指定した `ReneSaarsoo.sql-formatter-vsc` 拡張機能を PostgreSQL 方言で使用する。
+PostgreSQL 拡張機能の Copilot 連携は、ワークスペース設定の `pgsql.copilot.enable` で無効にしている。
 Git では [.gitattributes](../.gitattributes) に従い、対象のソースコード、設定、SQL、Markdown ファイルなどの改行コードを LF にそろえる。
