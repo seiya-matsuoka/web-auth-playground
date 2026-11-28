@@ -1,0 +1,87 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+
+import { requestLogin } from '../../features/auth/client/auth-api';
+import { useAuthFormUsername } from '../../features/auth/client/providers/auth-form-username';
+import { useLogoutNotice } from '../../features/auth/client/providers/logout-notice';
+import { useAuthMutation } from '../../features/auth/client/use-auth-mutation';
+import { LEARNING_PASSWORD_LENGTH, LEARNING_PASSWORD_PATTERN } from '../../features/auth/contract';
+import { authMessages, getAuthErrorMessage } from '../../features/auth/messages.ja';
+import { Panel } from '../layout/panel';
+import { Button } from '../ui/button';
+import { ButtonLink } from '../ui/button-link';
+import { Notice } from '../ui/notice';
+import { TextField } from '../ui/text-field';
+import { UsernameField } from './username-field';
+
+/** ログインの入力と失敗時の案内を扱い、成功後は本人情報を確認するページに案内する。 */
+export function LoginForm() {
+  const router = useRouter();
+  const { username, setUsername } = useAuthFormUsername();
+  const { visible: showLogoutNotice, dismissLogoutNotice } = useLogoutNotice();
+  const { pending, runMutation } = useAuthMutation();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const busy = pending || leaving;
+
+  function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) {
+      return;
+    }
+
+    void runMutation(async (signal) => {
+      dismissLogoutNotice();
+      setError(null);
+      const result = await requestLogin({ username, password }, signal);
+      if (signal.aborted) {
+        return;
+      }
+
+      if (result.kind === 'failure') {
+        setError(getAuthErrorMessage(result.code, authMessages.login.failure));
+        return;
+      }
+
+      // 入力した値を外してから、Cookie を使って本人情報を確認するページへ進む。
+      setPassword('');
+      setLeaving(true);
+      router.replace('/account');
+    });
+  }
+
+  return (
+    <Panel pending={busy}>
+      <h1 className="text-page-heading font-semibold">{authMessages.login.title}</h1>
+      <form className="grid gap-3" onSubmit={submitLogin} autoComplete="off">
+        <UsernameField username={username} onUsernameChange={setUsername} disabled={busy} />
+        <TextField
+          label={authMessages.login.passwordLabel}
+          hint={authMessages.login.passwordHint}
+          name="password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          pattern={LEARNING_PASSWORD_PATTERN}
+          maxLength={LEARNING_PASSWORD_LENGTH}
+          disabled={busy}
+          required
+        />
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" disabled={busy}>
+            {authMessages.login.title}
+          </Button>
+          <ButtonLink href="/register" variant="secondary" disabled={busy}>
+            {authMessages.login.register}
+          </ButtonLink>
+        </div>
+      </form>
+      {busy && <Notice kind="status">{authMessages.pending}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+      {showLogoutNotice && <Notice kind="status">{authMessages.signedIn.logoutSuccess}</Notice>}
+    </Panel>
+  );
+}
