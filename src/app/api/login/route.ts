@@ -1,28 +1,41 @@
-import { isLearningPassword, isUsername } from '../../../lib/auth-input';
-import { login } from '../../../server/auth';
+/*
+ * ログインの HTTP 入口として、入力の検証と認証結果に応じた Cookie の発行を担当する。
+ */
+
+import { isLearningPasswordFormat, isValidUsernameFormat } from '../../../features/auth/contract';
 import {
-  authError,
-  readJsonObject,
-  sessionResponse,
-  withAllowedOrigin,
-} from '../../../server/auth-http';
+  readJsonObjectBody,
+  withSameOriginCheck,
+} from '../../../features/auth/server/http/request';
+import {
+  createAuthErrorResponse,
+  createNoStoreNoContentResponse,
+} from '../../../features/auth/server/http/response';
+import { setSessionCookie } from '../../../features/auth/server/http/session-cookie';
+import { logInWithPassword } from '../../../features/auth/server/use-cases';
 
 export const runtime = 'nodejs';
 
-/** パスワードの照合後に、作成済みセッションの Cookie を返す。 */
+/** DB にセッションを作成できた場合だけブラウザへ Cookie を渡す。 */
 export function POST(request: Request) {
-  return withAllowedOrigin(request, async (appOrigin) => {
-    const body = await readJsonObject(request);
+  return withSameOriginCheck(request, async (appOrigin) => {
+    const body = await readJsonObjectBody(request);
     if (
       !body ||
       Object.keys(body).length !== 2 ||
-      !isUsername(body.username) ||
-      !isLearningPassword(body.password)
+      !isValidUsernameFormat(body.username) ||
+      !isLearningPasswordFormat(body.password)
     ) {
-      return authError(400, 'INVALID_INPUT');
+      return createAuthErrorResponse('INVALID_INPUT');
     }
 
-    const token = await login(body.username, body.password);
-    return token ? sessionResponse(appOrigin, token) : authError(401, 'INVALID_CREDENTIALS');
+    const token = await logInWithPassword(body.username, body.password);
+    if (!token) {
+      return createAuthErrorResponse('INVALID_CREDENTIALS');
+    }
+
+    const response = createNoStoreNoContentResponse();
+    setSessionCookie(response, appOrigin, token);
+    return response;
   });
 }

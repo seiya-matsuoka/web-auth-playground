@@ -1,18 +1,40 @@
-import { isUsername } from '../../../lib/auth-input';
-import { registerAccount } from '../../../server/auth';
-import { authError, authJson, readJsonObject, withAllowedOrigin } from '../../../server/auth-http';
+/*
+ * アカウント登録の HTTP 入口として、ユーザー名の検証と登録結果の応答を担当する。
+ */
+
+import {
+  isValidUsernameFormat,
+  type RegisterAccountResponse,
+} from '../../../features/auth/contract';
+import {
+  readJsonObjectBody,
+  withSameOriginCheck,
+} from '../../../features/auth/server/http/request';
+import {
+  createAuthErrorResponse,
+  createNoStoreJsonResponse,
+} from '../../../features/auth/server/http/response';
+import { registerAccount } from '../../../features/auth/server/use-cases';
 
 export const runtime = 'nodejs';
 
-/** 新規アカウントを作り、発行した学習用パスワードをこの応答だけで返す。 */
+/** 発行した学習用パスワードは登録成功時の応答でだけ返す。 */
 export function POST(request: Request) {
-  return withAllowedOrigin(request, async () => {
-    const body = await readJsonObject(request);
-    if (!body || Object.keys(body).length !== 1 || !isUsername(body.username)) {
-      return authError(400, 'INVALID_INPUT');
+  return withSameOriginCheck(request, async () => {
+    const body = await readJsonObjectBody(request);
+    if (!body || Object.keys(body).length !== 1 || !isValidUsernameFormat(body.username)) {
+      return createAuthErrorResponse('INVALID_INPUT');
     }
 
     const account = await registerAccount(body.username);
-    return account ? authJson(account, 201) : authError(409, 'USERNAME_TAKEN');
+    if (!account) {
+      return createAuthErrorResponse('USERNAME_TAKEN');
+    }
+
+    const response: RegisterAccountResponse = {
+      username: account.username,
+      password: account.password,
+    };
+    return createNoStoreJsonResponse(response, 201);
   });
 }

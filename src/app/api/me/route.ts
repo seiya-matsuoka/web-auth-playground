@@ -1,15 +1,29 @@
+/*
+ * セッション Cookie から認証済みの本人情報を取得する HTTP 入口。
+ */
+
 import type { NextRequest } from 'next/server';
 
-import { verifySession } from '../../../server/auth';
-import { SESSION_COOKIE, authError, authJson, handleAuthRequest } from '../../../server/auth-http';
+import type { CurrentAccountResponse } from '../../../features/auth/contract';
+import { withAuthApiErrorHandling } from '../../../features/auth/server/http/request';
+import {
+  createAuthErrorResponse,
+  createNoStoreJsonResponse,
+} from '../../../features/auth/server/http/response';
+import { SESSION_COOKIE_NAME } from '../../../features/auth/server/http/session-cookie';
+import { getAuthenticatedAccount } from '../../../features/auth/server/use-cases';
 
 export const runtime = 'nodejs';
 
-/** Cookie の照合で特定したアカウント以外の情報は返さない。 */
+/** 読み取り専用の GET は、ブラウザが送る Cookie の照合で本人情報の取得を判断する。 */
 export function GET(request: NextRequest) {
-  return handleAuthRequest(async () => {
-    const token = request.cookies.get(SESSION_COOKIE)?.value;
-    const account = await verifySession(token);
-    return account ? authJson(account, 200) : authError(401, 'UNAUTHENTICATED');
+  return withAuthApiErrorHandling(async () => {
+    const account = await getAuthenticatedAccount(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+    if (!account) {
+      return createAuthErrorResponse('UNAUTHENTICATED');
+    }
+
+    const response: CurrentAccountResponse = { username: account.username };
+    return createNoStoreJsonResponse(response, 200);
   });
 }
