@@ -46,7 +46,22 @@ Compose のヘルスチェックは PostgreSQL が接続を受け付けられる
 `db:check` は `DATABASE_URL` を使い、Windows 側の Node.js から Postgres.js で `SELECT 1` を実行して、接続先と認証設定が合うかを確認する。
 `db:check` が受け付ける接続先のホストは `127.0.0.1` に限る。
 
+### 認証用テーブルの作成
+
+DB の起動と疎通確認の後に、`db` サービス内の PostgreSQL に [初期スキーマ](../db/schema.sql) を適用する。
+空の DB と環境構築に使用した既存ボリュームの両方で、同じ SQL を使用する。
+適用済みのテーブルとデータは再実行しても保持される。
+
+```powershell
+Get-Content -LiteralPath db/schema.sql -Raw |
+  docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U web_auth_playground -d web_auth_playground
+```
+
 ## アプリの起動と停止
+
+`.env` に、ブラウザで使うアプリのオリジンを `APP_ORIGIN` として設定する。
+既定のポートを使うときは `APP_ORIGIN=http://127.0.0.1:3000` を設定する。
+アプリのポートを変えるときは、ブラウザで開く URL のオリジンに合わせてこの設定も更新する。
 
 `dev` は Next.js 開発サーバーの待受先を `127.0.0.1` に限定する。
 Next.js のテレメトリーを無効にする環境変数を設定してから起動する。
@@ -57,7 +72,9 @@ npm.cmd run dev
 ```
 
 既定の URL は `http://127.0.0.1:3000/` である。
-ターミナルに表示された URL をブラウザで開き、トップページの文字と共通の背景色・文字色が表示されることを確認する。
+ターミナルに表示された URL をブラウザで開き、`/account` でセッションを確認する。
+ログイン済みの場合は本人情報が表示され、未ログインの場合は `/login` に移る。
+登録からログアウトまでの確認手順は [認証・認可設計](./auth-design.md#ローカルでの確認方法) を参照する。
 
 ビルド済みのアプリをローカルで確認する場合は、開発サーバーを停止してから次のコマンドを実行する。
 `start` にはローカルでのみ待ち受けるようにホストを指定する。
@@ -99,6 +116,9 @@ npm.cmd run verify
 `main` 向け PR の GitHub Actions も、`npm ci` の後に同じ `npm run verify` を実行する。
 DB への疎通は、[PostgreSQL の起動と疎通確認](#postgresql-の起動と疎通確認) の手順でローカル環境から確認する。
 
+Windows で標準の Turbopack ビルドが `argon2` のジャンクション作成時にアクセス拒否となる場合は、`npm.cmd run check` と `npm.cmd run build -- --webpack` で切り分ける。
+標準ビルド、Webpack での代替ビルド、GitHub Actions の結果は、それぞれの実行結果を報告する。
+
 ## VS Code のワークスペース設定
 
 リポジトリのフォルダーを開くと、`.vscode/settings.json` の設定が適用される。
@@ -106,4 +126,6 @@ Prettier 拡張機能で保存時に整形し、改行コードを LF にそろ�
 明示的に保存すると、ESLint 拡張機能が自動修正し、JavaScript・TypeScript・TSX の import を VS Code が整理する。
 TypeScript のバージョンを選ぶときは、`node_modules/typescript/lib` を参照するワークスペース版を使用する。
 Tailwind CSS IntelliSense 拡張機能を使うと、`src/app/globals.css` を Tailwind CSS の言語モードで扱える。
+SQL ファイルを整形する場合は、ワークスペース設定で指定した `ReneSaarsoo.sql-formatter-vsc` 拡張機能を PostgreSQL 方言で使用する。
+PostgreSQL 拡張機能の Copilot 連携は、ワークスペース設定の `pgsql.copilot.enable` で無効にしている。
 Git では [.gitattributes](../.gitattributes) に従い、対象のソースコード、設定、SQL、Markdown ファイルなどの改行コードを LF にそろえる。

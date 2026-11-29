@@ -1,0 +1,136 @@
+# web-auth-playground 認証フローの構成図
+
+画面を組み立てる部品、サーバー側のモジュール、ログイン後に本人情報を取得する流れを示す。
+API の入出力、データベース、認証の判定条件は [認証・認可設計](./auth-design.md) を参照する。
+
+## 画面とコンポーネントの関係
+
+矢印は、レイアウトとページの組み合わせ、および画面の状態に応じた部品の表示を示す。
+
+```mermaid
+flowchart TD
+    RootLayout["ルートレイアウト<br/>LogoutNoticeProvider"]
+    FormsLayout["(auth-forms) の共通レイアウト<br/>AuthFormUsernameProvider"]
+    LoginPage["/login の page.tsx"]
+    RegisterPage["/register の page.tsx"]
+    AccountPage["/account の page.tsx"]
+    LoginGate["SignedOutOnly"]
+    RegisterGate["SignedOutOnly"]
+    LoginForm["LoginForm"]
+    RegistrationFlow["RegistrationFlow"]
+    AccountScreen["AccountScreen"]
+    UsernameField["UsernameField"]
+    IssuedPasswordView["IssuedPasswordView"]
+    SignedInPanel["SignedInPanel"]
+    SessionCheckPanel["SessionCheckPanel"]
+
+    RootLayout --> FormsLayout
+    RootLayout --> AccountPage
+    FormsLayout --> LoginPage
+    FormsLayout --> RegisterPage
+
+    LoginPage --> LoginGate
+    RegisterPage --> RegisterGate
+    LoginGate -->|未ログイン| LoginForm
+    RegisterGate -->|未ログイン| RegistrationFlow
+    LoginForm --> UsernameField
+    RegistrationFlow -->|発行前のフォーム| UsernameField
+    RegistrationFlow -->|パスワード発行後| IssuedPasswordView
+
+    AccountPage --> AccountScreen
+    AccountScreen -->|認証済み| SignedInPanel
+    LoginGate -->|確認中・確認不能| SessionCheckPanel
+    RegisterGate -->|確認中・確認不能| SessionCheckPanel
+    AccountScreen -->|確認中・確認不能| SessionCheckPanel
+```
+
+- フォームの共通レイアウトは `AuthFormUsernameProvider` を通じて、`LoginForm` と `RegistrationFlow` で使うユーザー名を保持する。 [フォームの共通レイアウト](<../src/app/(auth-forms)/layout.tsx>)
+- ルートレイアウトの `LogoutNoticeProvider` は、`SignedInPanel` が登録したログアウト成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
+- `SignedOutOnly` と `AccountScreen` は `useCurrentAccount` で本人確認を行い、確認不能の場合は `SessionCheckPanel` で再試行を案内する。 [本人確認の Hook](../src/features/auth/client/hooks/use-current-account.ts)
+
+ログイン済みで `/login` や `/register` を開くと `/account` へ移る。
+未ログインで `/account` を開くと `/login` へ移る。
+
+各ページの入口では、その画面に専用の部品と共用する部品を確認できる。 [ログインページ](<../src/app/(auth-forms)/login/page.tsx>)、[登録ページ](<../src/app/(auth-forms)/register/page.tsx>)、[本人情報ページ](../src/app/account/page.tsx)
+
+## サーバー側のモジュール構成
+
+矢印は、それぞれのモジュールが利用する処理や接続先を示す。
+
+```mermaid
+flowchart TD
+    Routes["Route Handler<br/>POST /api/accounts ・ POST /api/login<br/>GET /api/me ・ POST /api/logout"]
+    Http["server/http<br/>リクエスト・応答・Cookie"]
+    UseCases["use-cases.ts<br/>登録・ログイン・本人確認・ログアウト"]
+    Password["password.ts<br/>パスワードの生成・ハッシュ化・照合"]
+    SessionToken["session-token.ts<br/>トークンの生成・形式確認・ハッシュ化"]
+    AccountRepository["account-repository.ts<br/>アカウントの登録・取得"]
+    SessionRepository["session-repository.ts<br/>セッションの作成・照合・失効"]
+    Connection["infrastructure/postgres.ts<br/>接続プール"]
+    Environment["infrastructure/env.ts<br/>実行時設定"]
+    Database[("PostgreSQL<br/>accounts / sessions")]
+
+    Routes --> Http
+    Routes --> UseCases
+    Http -->|オリジン設定| Environment
+    UseCases --> Password
+    UseCases --> SessionToken
+    UseCases --> AccountRepository
+    UseCases --> SessionRepository
+    AccountRepository --> Connection
+    SessionRepository --> Connection
+    Connection -->|DB 接続設定| Environment
+    Connection --> Database
+```
+
+各 Route Handler が HTTP の入出力を扱い、対応するユースケースを呼び出す。 [登録](../src/app/api/accounts/route.ts)、[ログイン](../src/app/api/login/route.ts)、[本人確認](../src/app/api/me/route.ts)、[ログアウト](../src/app/api/logout/route.ts)
+
+ユースケースが認証処理を組み立て、リポジトリが SQL を実行する。 [認証ユースケース](../src/features/auth/server/use-cases.ts)、[アカウントのリポジトリ](../src/features/auth/server/repositories/account-repository.ts)、[セッションのリポジトリ](../src/features/auth/server/repositories/session-repository.ts)、[初期スキーマ](../db/schema.sql)
+
+## ログインから本人情報を表示するまで
+
+パスワードの照合から Cookie の発行、その Cookie による本人情報の取得までの呼び出し順と応答を示す。
+
+```mermaid
+sequenceDiagram
+    participant UI as 画面・Hook
+    participant Client as auth-api.ts
+    participant Route as Route Handler
+    participant Auth as 認証処理・リポジトリ
+    participant DB as PostgreSQL
+
+    UI->>Client: LoginForm が requestLogin を呼ぶ
+    Client->>Route: POST /api/login<br/>ユーザー名とパスワード
+    Note over Route: Origin と入力形式を確認
+    Route->>Auth: logInWithPassword
+    Auth->>DB: 有効なアカウントを取得
+    DB-->>Auth: アカウント ID とパスワードハッシュ
+    Note over Auth: パスワードを照合し、セッショントークンを生成
+    Auth->>DB: アカウントの期限を再確認し、<br/>セッショントークンのハッシュを保存
+    DB-->>Auth: セッション作成結果
+    Auth-->>Route: セッショントークン
+    Route-->>Client: 204 と Set-Cookie
+    Note over Client: Cookie はブラウザが保存する
+    Client-->>UI: ログイン成功
+
+    Note over UI: /account に遷移し、<br/>useCurrentAccount が確認を開始
+    UI->>Client: getCurrentAccount
+    Client->>Route: GET /api/me（Cookie 付き）
+    Route->>Auth: getAuthenticatedAccount
+    opt Cookie のトークンが所定の形式
+        Auth->>DB: トークンのハッシュと<br/>セッション・アカウントの期限を照合
+        DB-->>Auth: 有効な行があればユーザー名
+    end
+    Auth-->>Route: 本人情報の照合結果
+    alt 有効なセッションを確認できた
+        Route-->>Client: 200 と本人のユーザー名
+        Client-->>UI: 応答の形式を確認して本人情報を渡す
+        Note over UI: SignedInPanel を表示
+    else Cookie の欠落・形式不正、または有効な行なし
+        Route-->>Client: 401
+        Client-->>UI: 未ログイン
+        Note over UI: /login へ遷移
+    end
+```
+
+通信失敗、サーバーエラー、形式が合わない成功応答では、画面はセッションを確認できない状態を表示し、再試行を案内する。 [認証クライアント API](../src/features/auth/client/auth-api.ts)、[本人情報画面の表示制御](../src/app/account/_components/account-screen.tsx)

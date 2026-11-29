@@ -3,10 +3,35 @@
 :root {
   --page-background: #f8fafc;
   --page-foreground: #0f172a;
+  --panel-surface: #fff;
+  --panel-border: oklch(86.9% 0.022 252.894);
+  --field-border: oklch(55.4% 0.046 257.417);
+  --action-background: oklch(20.8% 0.042 265.755);
+  --action-foreground: #fff;
+  --hint-foreground: oklch(37.2% 0.044 257.287);
+  --error-foreground: oklch(44.4% 0.177 26.899);
+  --focus-outline: oklch(48.8% 0.243 264.376);
 }
 
-/* 共通値を Tailwind CSS のユーティリティから参照できるようにする。 */
+/* 各部品は用途を表す色を参照する。配色の切り替えは参照先の CSS 変数で行える。 */
 @theme inline {
   --color-background: var(--page-background);
   --color-foreground: var(--page-foreground);
+  --color-surface: var(--panel-surface);
+  --color-surface-border: var(--panel-border);
+  --color-control-border: var(--field-border);
+  --color-action: var(--action-background);
+  --color-on-action: var(--action-foreground);
+  --color-muted: var(--hint-foreground);
+  --color-danger: var(--error-foreground);
+  --color-focus: var(--focus-outline);
+}
+
+@theme {
+  --container-page: 42rem;
+  --spacing-page-gutter: 1.5rem;
+  --spacing-page-block: 3rem;
+  --text-page-heading: 1.125rem;
+  --text-page-heading--line-height: 1.75rem;
+  --radius-panel: 0.5rem;
 }

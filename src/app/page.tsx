@@ -1,9 +1,6 @@
-/** 開発サーバーの起動と共通スタイルの適用を確認できるトップページ。 */
+import { redirect } from 'next/navigation';
+
+/** 本人情報ページへ案内し、セッションの確認は遷移先に委ねる。 */
 export default function HomePage() {
-  return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="text-2xl font-semibold">web-auth-playground</h1>
-      <p className="mt-2">Web の認証・セッション管理・認可を試す学習用アプリ。</p>
-    </main>
-  );
+  redirect('/account');
 }
