@@ -16,6 +16,8 @@ const AuthFormUsernameContext = createContext<AuthFormUsername | null>(null);
 
 /** 共通レイアウトが保持されている間、配下のフォームに同じ入力状態を提供する。 */
 export function AuthFormUsernameProvider({ children }: { children: ReactNode }) {
+  // ログイン・登録間の遷移で共通レイアウトが保持される間、両フォームがこの値を共有する。
+  // 発行パスワードは、発行結果を表示する期間に限って登録フロー内の状態に保持する。
   const [username, setUsername] = useState('');
 
   return (

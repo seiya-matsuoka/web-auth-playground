@@ -22,10 +22,12 @@ const LogoutNoticeContext = createContext<LogoutNotice | null>(null);
 export function LogoutNoticeProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [previousPathname, setPreviousPathname] = useState(pathname);
+  // 本人情報画面とログイン画面を包むルートレイアウトに、遷移先で表示する通知を保持する。
   const [hasLogoutNotice, setHasLogoutNotice] = useState(false);
 
   if (pathname !== previousPathname) {
     setPreviousPathname(pathname);
+    // 表示先であるログイン画面を離れた時点で、次の訪問に持ち越さないよう通知を消す。
     if (previousPathname === '/login') {
       setHasLogoutNotice(false);
     }
@@ -34,6 +36,7 @@ export function LogoutNoticeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function clearRestoredNotice(event: PageTransitionEvent) {
       if (event.persisted) {
+        // 履歴に保存された以前の通知を、復元した画面でもう一度表示しないようにする。
         setHasLogoutNotice(false);
       }
     }

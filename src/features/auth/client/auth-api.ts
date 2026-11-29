@@ -33,18 +33,20 @@ export type CurrentAccountResult =
 export async function getCurrentAccount(signal: AbortSignal): Promise<CurrentAccountResult> {
   try {
     const response = await fetch('/api/me', { cache: 'no-store', signal });
+    // API が未認証と判定した場合は、画面でログインを案内できるようにする。
     if (response.status === 401) {
       return { kind: 'unauthenticated' };
     }
 
     if (response.status === 200) {
+      // 受信した JSON の形式を実行時に確認してから、本人情報として渡す。
       const body: unknown = await response.json();
       if (isJsonObject(body) && isValidUsernameFormat(body.username)) {
         return { kind: 'authenticated', account: { username: body.username } };
       }
     }
   } catch {
-    // 通信の失敗や壊れた応答からはセッションの有効性を判断できない。
+    // 通信や JSON の読み取りに失敗した場合も、画面で再試行を案内できる結果にまとめる。
   }
   return { kind: 'unavailable' };
 }
@@ -62,9 +64,11 @@ export async function requestRegistration(
   try {
     const response = await fetch('/api/accounts', jsonPostOptions(input, signal));
     if (response.status !== 201) {
+      // エラー応答の JSON を読み取れない場合も、この関数の catch で扱う。
       return await readAuthFailure(response);
     }
 
+    // 登録が成功しても、ユーザー名と発行パスワードを確認できる場合にだけ発行結果を表示する。
     const body: unknown = await response.json();
     if (
       isJsonObject(body) &&
@@ -106,6 +110,7 @@ async function requestNoContent(
 ): Promise<NoContentResult> {
   try {
     const response = await fetch(path, options);
+    // Cookie の更新はブラウザが応答ヘッダーから処理するため、画面にはステータスで成功を伝える。
     return response.status === 204 ? { kind: 'success' } : await readAuthFailure(response);
   } catch {
     return { kind: 'failure' };
@@ -114,6 +119,7 @@ async function requestNoContent(
 
 async function readAuthFailure(response: Response): Promise<AuthRequestFailure> {
   const body: unknown = await response.json();
+  // API と共有しているエラーコードを確認できたときだけ、画面の文言選択に使える形で返す。
   if (isJsonObject(body) && isJsonObject(body.error) && isAuthErrorCode(body.error.code)) {
     return { kind: 'failure', code: body.error.code };
   }
