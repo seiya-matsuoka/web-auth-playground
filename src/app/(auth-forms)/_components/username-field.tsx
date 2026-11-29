@@ -1,6 +1,6 @@
-import { USERNAME_MAX_LENGTH, USERNAME_PATTERN } from '../../features/auth/contract';
-import { authMessages } from '../../features/auth/messages.ja';
-import { TextField } from '../ui/text-field';
+import { TextField } from '../../../components/ui/text-field';
+import { USERNAME_MAX_LENGTH, USERNAME_PATTERN } from '../../../features/auth/contract';
+import { authMessages } from '../../../features/auth/messages.ja';
 
 type UsernameFieldProps = {
   username: string;

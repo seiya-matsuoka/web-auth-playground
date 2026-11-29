@@ -3,18 +3,21 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
-import { requestLogin } from '../../features/auth/client/auth-api';
-import { useAuthFormUsername } from '../../features/auth/client/providers/auth-form-username';
-import { useLogoutNotice } from '../../features/auth/client/providers/logout-notice';
-import { useAuthMutation } from '../../features/auth/client/use-auth-mutation';
-import { LEARNING_PASSWORD_LENGTH, LEARNING_PASSWORD_PATTERN } from '../../features/auth/contract';
-import { authMessages, getAuthErrorMessage } from '../../features/auth/messages.ja';
-import { Panel } from '../layout/panel';
-import { Button } from '../ui/button';
-import { ButtonLink } from '../ui/button-link';
-import { Notice } from '../ui/notice';
-import { TextField } from '../ui/text-field';
-import { UsernameField } from './username-field';
+import { Panel } from '../../../../components/layout/panel';
+import { Button } from '../../../../components/ui/button';
+import { ButtonLink } from '../../../../components/ui/button-link';
+import { Notice } from '../../../../components/ui/notice';
+import { TextField } from '../../../../components/ui/text-field';
+import { requestLogin } from '../../../../features/auth/client/auth-api';
+import { useAuthMutation } from '../../../../features/auth/client/hooks/use-auth-mutation';
+import { useAuthFormUsername } from '../../../../features/auth/client/providers/auth-form-username';
+import { useLogoutNotice } from '../../../../features/auth/client/providers/logout-notice';
+import {
+  LEARNING_PASSWORD_LENGTH,
+  LEARNING_PASSWORD_PATTERN,
+} from '../../../../features/auth/contract';
+import { authMessages, getAuthErrorMessage } from '../../../../features/auth/messages.ja';
+import { UsernameField } from '../../_components/username-field';
 
 /** ログインの入力と失敗時の案内を扱い、成功後は本人情報を確認するページに案内する。 */
 export function LoginForm() {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-import { authMessages } from '../../features/auth/messages.ja';
-import { Button } from '../ui/button';
-import { Notice } from '../ui/notice';
+import { Button } from '../../../../components/ui/button';
+import { Notice } from '../../../../components/ui/notice';
+import { authMessages } from '../../../../features/auth/messages.ja';
 
 type IssuedPasswordViewProps = {
   password: string;

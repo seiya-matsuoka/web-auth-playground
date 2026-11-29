@@ -15,13 +15,14 @@ export function useAuthMutation() {
 
   useEffect(() => {
     return () => {
+      // 画面から離れた後に応答を反映しないよう、呼び出し元に中断を通知する。
       activeRequest.current?.abort();
       activeRequest.current = null;
     };
   }, []);
 
   async function runMutation(operation: (signal: AbortSignal) => Promise<void>) {
-    // 無効状態を描画する前にイベントが続けて届く場合も、二件目の送信を防ぐ。
+    // pending は表示に使い、描画前に続けて届くイベントは同期的に参照できる ref で止める。
     if (activeRequest.current) {
       return;
     }
@@ -32,6 +33,7 @@ export function useAuthMutation() {
     try {
       await operation(controller.signal);
     } finally {
+      // 離脱時に参照が破棄されることがあるため、完了した操作が現在も登録されている場合だけ表示を戻す。
       if (activeRequest.current === controller) {
         activeRequest.current = null;
         setPending(false);

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
-import { LoginForm } from '../../../components/auth/login-form';
-import { SignedOutOnly } from '../../../components/auth/signed-out-only';
 import { authMessages } from '../../../features/auth/messages.ja';
+import { SignedOutOnly } from '../_components/signed-out-only';
+import { LoginForm } from './_components/login-form';
 
 export const metadata: Metadata = { title: authMessages.login.title };
 

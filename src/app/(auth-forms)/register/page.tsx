@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
-import { RegistrationFlow } from '../../../components/auth/registration-flow';
-import { SignedOutOnly } from '../../../components/auth/signed-out-only';
 import { authMessages } from '../../../features/auth/messages.ja';
+import { SignedOutOnly } from '../_components/signed-out-only';
+import { RegistrationFlow } from './_components/registration-flow';
 
 export const metadata: Metadata = { title: authMessages.registration.title };
 

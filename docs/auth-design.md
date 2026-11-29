@@ -236,8 +236,11 @@ Cookie が残る状態で API を呼び、通常のサーバー側の期限判�
 
 - `src/app` の `page.tsx` が画面の入口を定義する。
   ログインと登録は `(auth-forms)` の共通レイアウトを利用し、本人情報は `account` に置く。
-- `src/components/auth` と `src/components/account` のコンポーネントが、各ページの表示と操作を担当する。
-  共通の画面枠は `src/components/layout`、入力欄や通知などの部品は `src/components/ui` に置く。
+- `src/app` 配下の表示部品は、利用範囲に対応する階層の `_components` に置く。
+  画面専用の部品は各ページの `_components`、ログインと登録で共有する `SignedOutOnly` と `UsernameField` は `(auth-forms)/_components` に置く。
+  ログイン・登録・本人情報でセッション確認の表示を担う `SessionCheckPanel` は `src/app/_components` に置く。
+  登録画面の `RegistrationFlow` がフォームの表示、送信と発行結果への切り替えを担当し、`IssuedPasswordView` が発行パスワードの表示とコピーを担当する。
+- 共通の画面枠は `src/components/layout`、入力欄や通知などの汎用部品は `src/components/ui` に置く。
 - `src/app/api` の各 Route Handler が、認証機能の `server/http` にあるリクエスト処理、応答生成、セッション Cookie の処理を使う。
   `withAuthApiErrorHandling` が例外を `500` 応答に変換し、`withSameOriginCheck` はその内側で状態変更の前にオリジンを照合する。
 - `src/features/auth/server/use-cases.ts` に `registerAccount`、`logInWithPassword`、`getAuthenticatedAccount`、`revokeCurrentSession` を定義する。
@@ -247,8 +250,8 @@ Cookie が残る状態で API を呼び、通常のサーバー側の期限判�
 - `src/infrastructure` はサーバーで共有する実行基盤を扱う。
   `env.ts` が実行時設定を読み、`postgres.ts` が初回の DB 操作時に Postgres.js の接続プールを初期化する。
 - `src/features/auth/contract.ts` が API のデータ型、エラーコード、入力形式を定義する。
-  同じ機能の `client/auth-api.ts` が通信と応答の検証を担い、`use-current-account.ts` が本人確認の再取得や中断を扱う。
-  `use-auth-mutation.ts` は、各ページの変更操作の重複を防ぎ、ページ離脱時に実行中の操作へ中断を通知する。
+  同じ機能の `client/auth-api.ts` が通信と応答の検証を担い、`client/hooks/use-current-account.ts` が本人確認の再取得や中断を扱う。
+  `client/hooks/use-auth-mutation.ts` は、各ページの変更操作の重複を防ぎ、ページ離脱時に実行中の操作へ中断を通知する。
   API の結果を受けた画面の表示や遷移は、各ページのコンポーネントが扱う。
   `client/providers` の `auth-form-username.tsx` は認証フォームの共通レイアウト配下でユーザー名を共有し、`logout-notice.tsx` はルートレイアウト配下でログアウト成功の通知を遷移先に渡す。
   同じ機能の直下にある `messages.ja.ts` の文言は、ページの文書タイトルと画面コンポーネントで共有する。

@@ -3,9 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-import { useCurrentAccount } from '../../features/auth/client/use-current-account';
-import { authMessages } from '../../features/auth/messages.ja';
-import { SessionCheckPanel } from '../auth/session-check-panel';
+import { useCurrentAccount } from '../../../features/auth/client/hooks/use-current-account';
+import { authMessages } from '../../../features/auth/messages.ja';
+import { SessionCheckPanel } from '../../_components/session-check-panel';
 import { SignedInPanel } from './signed-in-panel';
 
 /** セッション確認結果に応じて、本人情報の表示、ログインへの遷移、確認の再試行を扱う。 */

@@ -1,13 +1,13 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { requestLogout } from '../../features/auth/client/auth-api';
-import { useLogoutNotice } from '../../features/auth/client/providers/logout-notice';
-import { useAuthMutation } from '../../features/auth/client/use-auth-mutation';
-import { authMessages, getAuthErrorMessage } from '../../features/auth/messages.ja';
-import { Panel } from '../layout/panel';
-import { Button } from '../ui/button';
-import { Notice } from '../ui/notice';
+import { Panel } from '../../../components/layout/panel';
+import { Button } from '../../../components/ui/button';
+import { Notice } from '../../../components/ui/notice';
+import { requestLogout } from '../../../features/auth/client/auth-api';
+import { useAuthMutation } from '../../../features/auth/client/hooks/use-auth-mutation';
+import { useLogoutNotice } from '../../../features/auth/client/providers/logout-notice';
+import { authMessages, getAuthErrorMessage } from '../../../features/auth/messages.ja';
 
 /** 認証済みのユーザー名を表示し、現在のセッションのログアウトと結果の通知を担当する。 */
 export function SignedInPanel({ username }: { username: string }) {

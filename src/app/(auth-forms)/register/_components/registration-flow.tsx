@@ -1,16 +1,18 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
-import { requestRegistration } from '../../features/auth/client/auth-api';
-import { useAuthFormUsername } from '../../features/auth/client/providers/auth-form-username';
-import { useAuthMutation } from '../../features/auth/client/use-auth-mutation';
-import { authMessages, getAuthErrorMessage } from '../../features/auth/messages.ja';
-import { Panel } from '../layout/panel';
-import { Notice } from '../ui/notice';
+import { Panel } from '../../../../components/layout/panel';
+import { Button } from '../../../../components/ui/button';
+import { ButtonLink } from '../../../../components/ui/button-link';
+import { Notice } from '../../../../components/ui/notice';
+import { requestRegistration } from '../../../../features/auth/client/auth-api';
+import { useAuthMutation } from '../../../../features/auth/client/hooks/use-auth-mutation';
+import { useAuthFormUsername } from '../../../../features/auth/client/providers/auth-form-username';
+import { authMessages, getAuthErrorMessage } from '../../../../features/auth/messages.ja';
+import { UsernameField } from '../../_components/username-field';
 import { IssuedPasswordView } from './issued-password-view';
-import { RegistrationForm } from './registration-form';
 
 /**
  * アカウント登録を実行し、登録フォームから発行結果の表示へ切り替える。
@@ -25,7 +27,8 @@ export function RegistrationFlow() {
   const [leaving, setLeaving] = useState(false);
   const busy = pending || leaving;
 
-  function submitRegistration() {
+  function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (busy) {
       return;
     }
@@ -56,12 +59,20 @@ export function RegistrationFlow() {
   return (
     <Panel pending={busy}>
       {issuedPassword === null ? (
-        <RegistrationForm
-          username={username}
-          pending={busy}
-          onUsernameChange={setUsername}
-          onRegister={submitRegistration}
-        />
+        <>
+          <h1 className="text-page-heading font-semibold">{authMessages.registration.title}</h1>
+          <form className="grid gap-3" onSubmit={submitRegistration} autoComplete="off">
+            <UsernameField username={username} onUsernameChange={setUsername} disabled={busy} />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={busy}>
+                {authMessages.registration.submit}
+              </Button>
+              <ButtonLink href="/login" variant="secondary" disabled={busy}>
+                {authMessages.registration.back}
+              </ButtonLink>
+            </div>
+          </form>
+        </>
       ) : (
         <IssuedPasswordView password={issuedPassword} onShowLogin={continueToLogin} />
       )}
