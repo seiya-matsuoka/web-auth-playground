@@ -9,7 +9,7 @@ API の入出力、データベース、認証の判定条件は [認証・認�
 
 ```mermaid
 flowchart TD
-    RootLayout["ルートレイアウト<br/>LogoutNoticeProvider"]
+    RootLayout["ルートレイアウト<br/>SessionEndNoticeProvider"]
     FormsLayout["(auth-forms) の共通レイアウト<br/>AuthFormUsernameProvider"]
     LoginPage["/login の page.tsx"]
     RegisterPage["/register の page.tsx"]
@@ -45,7 +45,7 @@ flowchart TD
 ```
 
 - フォームの共通レイアウトは `AuthFormUsernameProvider` を通じて、`LoginForm` と `RegistrationFlow` で使うユーザー名を保持する。 [フォームの共通レイアウト](<../src/app/(auth-forms)/layout.tsx>)
-- ルートレイアウトの `LogoutNoticeProvider` は、`SignedInPanel` が登録したログアウト成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
+- ルートレイアウトの `SessionEndNoticeProvider` は、`SignedInPanel` が登録したログアウト成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
 - `SignedOutOnly` と `AccountScreen` は `useCurrentAccount` で本人確認を行い、確認不能の場合は `SessionCheckPanel` で再試行を案内する。 [本人確認の Hook](../src/features/auth/client/hooks/use-current-account.ts)
 
 ログイン済みで `/login` や `/register` を開くと `/account` へ移る。
