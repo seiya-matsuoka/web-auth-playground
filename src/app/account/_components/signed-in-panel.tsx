@@ -12,8 +12,18 @@ import {
 } from '../../../features/auth/client/providers/session-end-notice';
 import { authMessages, getAuthErrorMessage } from '../../../features/auth/messages.ja';
 
+type SignedInPanelProps = {
+  username: string;
+  etag: string;
+  onDeletionConfirmationRejected: () => void;
+};
+
 /** 本人情報と削除の確認を表示し、ログアウトまたはアカウント削除の結果に応じて案内する。 */
-export function SignedInPanel({ username }: { username: string }) {
+export function SignedInPanel({
+  username,
+  etag,
+  onDeletionConfirmationRejected,
+}: SignedInPanelProps) {
   const router = useRouter();
   const { announce } = useSessionEndNotice();
   const { pending, runMutation } = useAuthMutation();
@@ -54,8 +64,9 @@ export function SignedInPanel({ username }: { username: string }) {
     void runMutation(async (signal) => {
       setError(null);
       const deletingAccount = reason === 'account-deletion';
-      const request = deletingAccount ? requestAccountDeletion : requestLogout;
-      const result = await request(signal);
+      const result = deletingAccount
+        ? await requestAccountDeletion(etag, signal)
+        : await requestLogout(signal);
       if (signal.aborted) {
         return;
       }
@@ -65,6 +76,14 @@ export function SignedInPanel({ username }: { username: string }) {
         if (deletingAccount && result.code === 'UNAUTHENTICATED') {
           setLeaving(true);
           router.replace('/login');
+          return;
+        }
+
+        if (
+          deletingAccount &&
+          (result.code === 'PRECONDITION_FAILED' || result.code === 'PRECONDITION_REQUIRED')
+        ) {
+          onDeletionConfirmationRejected();
           return;
         }
 

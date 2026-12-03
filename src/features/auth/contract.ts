@@ -25,6 +25,8 @@ const authErrorCodes = [
   'INVALID_CREDENTIALS',
   'UNAUTHENTICATED',
   'FORBIDDEN_ORIGIN',
+  'PRECONDITION_FAILED',
+  'PRECONDITION_REQUIRED',
   'SERVER_ERROR',
 ] as const;
 
@@ -35,6 +37,11 @@ const knownAuthErrorCodes = new Set<string>(authErrorCodes);
 
 export function isAuthErrorCode(value: unknown): value is AuthErrorCode {
   return typeof value === 'string' && knownAuthErrorCodes.has(value);
+}
+
+/** 本人情報 API が発行する、単一の強い ETag の形式を確認する。 */
+export function isCurrentAccountETag(value: string | null): value is string {
+  return value !== null && /^"[a-f0-9]{64}"$/.test(value);
 }
 
 /** JSON から読み取ったキーを個別に検証できる形に絞る。 */
