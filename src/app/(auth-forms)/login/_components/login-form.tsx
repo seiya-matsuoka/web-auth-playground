@@ -11,7 +11,7 @@ import { TextField } from '../../../../components/ui/text-field';
 import { requestLogin } from '../../../../features/auth/client/auth-api';
 import { useAuthMutation } from '../../../../features/auth/client/hooks/use-auth-mutation';
 import { useAuthFormUsername } from '../../../../features/auth/client/providers/auth-form-username';
-import { useLogoutNotice } from '../../../../features/auth/client/providers/logout-notice';
+import { useSessionEndNotice } from '../../../../features/auth/client/providers/session-end-notice';
 import {
   LEARNING_PASSWORD_LENGTH,
   LEARNING_PASSWORD_PATTERN,
@@ -19,11 +19,16 @@ import {
 import { authMessages, getAuthErrorMessage } from '../../../../features/auth/messages.ja';
 import { UsernameField } from '../../_components/username-field';
 
+const sessionEndMessages = {
+  logout: authMessages.signedIn.logoutSuccess,
+  'account-deletion': authMessages.accountDeletion.success,
+};
+
 /** ログインの入力と失敗時の案内を扱い、成功後は本人情報を確認するページに案内する。 */
 export function LoginForm() {
   const router = useRouter();
   const { username, setUsername } = useAuthFormUsername();
-  const { visible: showLogoutNotice, dismissLogoutNotice } = useLogoutNotice();
+  const { notice, dismiss } = useSessionEndNotice();
   const { pending, runMutation } = useAuthMutation();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +42,7 @@ export function LoginForm() {
     }
 
     void runMutation(async (signal) => {
-      dismissLogoutNotice();
+      dismiss();
       setError(null);
       const result = await requestLogin({ username, password }, signal);
       if (signal.aborted) {
@@ -84,7 +89,7 @@ export function LoginForm() {
       </form>
       {busy && <Notice kind="status">{authMessages.pending}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {showLogoutNotice && <Notice kind="status">{authMessages.signedIn.logoutSuccess}</Notice>}
+      {notice && <Notice kind="status">{sessionEndMessages[notice]}</Notice>}
     </Panel>
   );
 }

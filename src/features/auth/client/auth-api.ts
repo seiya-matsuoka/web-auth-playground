@@ -4,6 +4,7 @@
 
 import {
   isAuthErrorCode,
+  isCurrentAccountETag,
   isJsonObject,
   isLearningPasswordFormat,
   isValidUsernameFormat,
@@ -20,7 +21,7 @@ type RegistrationResult =
 type NoContentResult = { kind: 'success' } | AuthRequestFailure;
 
 export type CurrentAccountResult =
-  | { kind: 'authenticated'; account: CurrentAccountResponse }
+  | { kind: 'authenticated'; account: CurrentAccountResponse; etag: string }
   | { kind: 'unauthenticated' }
   | { kind: 'unavailable' };
 
@@ -28,7 +29,7 @@ export type CurrentAccountResult =
  * 現在のセッションに対応する本人情報を認証 API に問い合わせる。
  *
  * @param signal ページ離脱や再取得時に現在のリクエストを中断するためのシグナル。
- * @returns 本人情報、401 による未ログイン、または通信失敗や不正な応答で判定できない状態。
+ * @returns 本人情報と対応する ETag、401 による未ログイン、または通信失敗や不正な応答で判定できない状態。
  */
 export async function getCurrentAccount(signal: AbortSignal): Promise<CurrentAccountResult> {
   try {
@@ -39,10 +40,15 @@ export async function getCurrentAccount(signal: AbortSignal): Promise<CurrentAcc
     }
 
     if (response.status === 200) {
-      // 受信した JSON の形式を実行時に確認してから、本人情報として渡す。
+      // 画面に表示するユーザー名と、削除の確定時に使う ETag を同じ応答から取得する。
       const body: unknown = await response.json();
-      if (isJsonObject(body) && isValidUsernameFormat(body.username)) {
-        return { kind: 'authenticated', account: { username: body.username } };
+      const etag = response.headers.get('ETag');
+      if (
+        isJsonObject(body) &&
+        isValidUsernameFormat(body.username) &&
+        isCurrentAccountETag(etag)
+      ) {
+        return { kind: 'authenticated', account: { username: body.username }, etag };
       }
     }
   } catch {
@@ -91,6 +97,14 @@ export function requestLogout(signal: AbortSignal): Promise<NoContentResult> {
   return requestNoContent('/api/logout', { method: 'POST', signal });
 }
 
+/** 画面に表示した本人情報に対応する ETag を条件として、アカウント削除を依頼する。 */
+export function requestAccountDeletion(
+  etag: string,
+  signal: AbortSignal,
+): Promise<NoContentResult> {
+  return requestNoContent('/api/me', { method: 'DELETE', headers: { 'If-Match': etag }, signal });
+}
+
 function jsonPostOptions(
   input: RegisterAccountRequest | LoginRequest,
   signal: AbortSignal,
@@ -105,7 +119,7 @@ function jsonPostOptions(
 
 /** Cookie が更新される操作は、API が規定する 204 を受け取った時点で成功とする。 */
 async function requestNoContent(
-  path: '/api/login' | '/api/logout',
+  path: '/api/login' | '/api/logout' | '/api/me',
   options: RequestInit,
 ): Promise<NoContentResult> {
   try {

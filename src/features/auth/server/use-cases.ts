@@ -1,11 +1,12 @@
 /*
- * 登録・ログイン・本人確認・ログアウトについて、認証と永続化の処理を組み合わせる。
+ * 登録・ログイン・本人確認・ログアウト・アカウント削除の認証と永続化の処理を組み合わせる。
  */
 
 import 'server-only';
 
 import { generateLearningPassword, hashLearningPassword, verifyLearningPassword } from './password';
 import {
+  deleteAccountForValidSession,
   findActiveAccountByUsername,
   insertAccountIfUsernameAvailable,
 } from './repositories/account-repository';
@@ -76,4 +77,19 @@ export async function revokeCurrentSession(token: string | undefined): Promise<v
   if (isSessionTokenFormat(token)) {
     await deleteSessionByTokenHash(hashSessionToken(token));
   }
+}
+
+/**
+ * セッショントークンを根拠に、本人のアカウントと全セッションの削除を依頼する。
+ *
+ * @param token 現在のブラウザが送ったセッション Cookie の値。
+ * @returns 削除を確定した場合は `true`。有効なセッションとアカウントを確認できない場合は `false`。
+ * @throws DB での照合または削除に失敗した場合。
+ */
+export async function deleteCurrentAccount(token: string | undefined): Promise<boolean> {
+  if (!isSessionTokenFormat(token)) {
+    return false;
+  }
+
+  return deleteAccountForValidSession(hashSessionToken(token));
 }

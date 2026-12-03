@@ -42,6 +42,16 @@ export const authMessages = {
     logoutSuccess: 'ログアウトしました。',
     logoutFailure: 'ログアウトできませんでした。もう一度お試しください。',
   },
+  accountDeletion: {
+    open: 'アカウントを削除',
+    title: 'アカウントの削除を確認',
+    impact: '削除は取り消せません。すべてのブラウザや端末でログアウトされます。',
+    cancel: 'キャンセル',
+    confirm: '削除する',
+    success: 'アカウントを削除しました',
+    failure: '削除結果を確認できませんでした。時間をおいてもう一度お試しください。',
+    reconfirm: '削除を中止しました。現在のユーザー名を確認し、削除操作をやり直してください。',
+  },
   pending: '処理中です。',
 };
 
