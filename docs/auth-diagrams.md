@@ -1,7 +1,8 @@
 # web-auth-playground 認証フローの構成図
 
-画面を組み立てる部品、サーバー側のモジュール、ログイン後に本人情報を取得する流れを示す。
+最初の一周で扱った登録・ログイン・本人情報の取得・ログアウトについて、画面の部品とサーバー側のモジュールの関係を示す。
 API の入出力、データベース、認証の判定条件は [認証・認可設計](./auth-design.md) を参照する。
+その後に追加した削除の流れは [本人によるアカウント削除](./auth-design.md#本人によるアカウント削除) を参照する。
 
 ## 画面とコンポーネントの関係
 
@@ -123,8 +124,9 @@ sequenceDiagram
     end
     Auth-->>Route: 本人情報の照合結果
     alt 有効なセッションを確認できた
-        Route-->>Client: 200 と本人のユーザー名
-        Client-->>UI: 応答の形式を確認して本人情報を渡す
+        Note over Route: 本人情報とセッションに対応する ETag を生成
+        Route-->>Client: 200 と本人のユーザー名、ETag
+        Client-->>UI: 応答の形式を確認して本人情報と ETag を渡す
         Note over UI: SignedInPanel を表示
     else Cookie の欠落・形式不正、または有効な行なし
         Route-->>Client: 401
