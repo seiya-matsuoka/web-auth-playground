@@ -93,7 +93,7 @@ export function requestLogout(signal: AbortSignal): Promise<NoContentResult> {
 
 /** 本人のアカウント削除を依頼する。削除対象はサーバーがセッション Cookie から特定する。 */
 export function requestAccountDeletion(signal: AbortSignal): Promise<NoContentResult> {
-  return requestNoContent('/api/me/delete', { method: 'POST', signal });
+  return requestNoContent('/api/me', { method: 'DELETE', signal });
 }
 
 function jsonPostOptions(
@@ -110,7 +110,7 @@ function jsonPostOptions(
 
 /** Cookie が更新される操作は、API が規定する 204 を受け取った時点で成功とする。 */
 async function requestNoContent(
-  path: '/api/login' | '/api/logout' | '/api/me/delete',
+  path: '/api/login' | '/api/logout' | '/api/me',
   options: RequestInit,
 ): Promise<NoContentResult> {
   try {
