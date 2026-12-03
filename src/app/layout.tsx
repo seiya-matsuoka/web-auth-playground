@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 import { PageContainer } from '../components/layout/page-container';
-import { LogoutNoticeProvider } from '../features/auth/client/providers/logout-notice';
+import { SessionEndNoticeProvider } from '../features/auth/client/providers/session-end-notice';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
             <p className="text-2xl font-semibold">web-auth-playground</p>
             <p className="mt-2">Web の認証・セッション管理・認可を試す学習用アプリ。</p>
           </header>
-          <LogoutNoticeProvider>{children}</LogoutNoticeProvider>
+          <SessionEndNoticeProvider>{children}</SessionEndNoticeProvider>
         </PageContainer>
       </body>
     </html>
