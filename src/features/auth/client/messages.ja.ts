@@ -2,7 +2,7 @@
  * 認証画面とページタイトルの文言、API エラーに対応する利用者向けの案内を提供する。
  */
 
-import type { AuthErrorCode } from './contract';
+import type { AccountCategory, AuthErrorCode } from '../contract';
 
 export const authMessages = {
   session: {
@@ -14,10 +14,16 @@ export const authMessages = {
     label: 'ユーザー名',
     hint: '学習用の名前を半角英数字 3〜16 文字で入力してください。大文字・小文字を区別します。',
   },
+  category: {
+    label: 'アカウント区分',
+    placeholder: '区分を選択してください',
+    names: { a: '区分 A', b: '区分 B' } satisfies Record<AccountCategory, string>,
+  },
   registration: {
     title: 'アカウント登録',
     submit: '登録する',
     back: 'ログインに戻る',
+    invalidInput: 'ユーザー名の形式とアカウント区分を確認してください。',
     failure: '登録できませんでした。時間をおいて再試行してください。',
   },
   login: {
@@ -42,6 +48,17 @@ export const authMessages = {
     logoutSuccess: 'ログアウトしました。',
     logoutFailure: 'ログアウトできませんでした。もう一度お試しください。',
   },
+  categorySample: {
+    title: '区分専用メモ',
+    target: '取得先の区分',
+    guide: '利用案内を取得',
+    hint: '練習ヒントを取得',
+    guideAvailability: '利用案内は本人と同じ区分を選んだときに取得できます。',
+    allowed: '許可（HTTP 200）',
+    forbidden: '拒否（HTTP 403）',
+    forbiddenMessage: 'この区分のメモは取得できません。',
+    failure: 'メモを取得できませんでした。もう一度お試しください。',
+  },
   accountDeletion: {
     open: 'アカウントを削除',
     title: 'アカウントの削除を確認',
@@ -50,7 +67,7 @@ export const authMessages = {
     confirm: '削除する',
     success: 'アカウントを削除しました',
     failure: '削除結果を確認できませんでした。時間をおいてもう一度お試しください。',
-    reconfirm: '削除を中止しました。現在のユーザー名を確認し、削除操作をやり直してください。',
+    reconfirm: '削除を中止しました。現在のユーザー名と区分を確認し、削除操作をやり直してください。',
   },
   pending: '処理中です。',
 };

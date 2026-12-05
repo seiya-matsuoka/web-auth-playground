@@ -13,6 +13,15 @@
   --focus-outline: oklch(48.8% 0.243 264.376);
 }
 
+/* 認証済みの本人情報画面でだけ、取得した区分に対応する操作色を使う。 */
+[data-account-category='a'] {
+  --action-background: #1d4ed8;
+}
+
+[data-account-category='b'] {
+  --action-background: #166534;
+}
+
 /* 各部品は用途を表す色を参照する。配色の切り替えは参照先の CSS 変数で行える。 */
 @theme inline {
   --color-background: var(--page-background);

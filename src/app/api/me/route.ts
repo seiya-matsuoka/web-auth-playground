@@ -34,7 +34,7 @@ async function getCurrentAccountRepresentation(token: string) {
     return undefined;
   }
 
-  const body: CurrentAccountResponse = { username: account.username };
+  const body: CurrentAccountResponse = { username: account.username, category: account.category };
   // セッショントークンを HMAC の鍵に使い、同じ本人情報でもセッションが変われば ETag を変える。
   const digest = createHmac('sha256', token)
     .update('GET /api/me\n')

@@ -1,6 +1,6 @@
 # web-auth-playground 認証フローの構成図
 
-最初の一周で扱った登録・ログイン・本人情報の取得・ログアウトについて、画面の部品とサーバー側のモジュールの関係を示す。
+登録・ログイン・本人情報の取得・ログアウトと、区分専用メモの取得について、画面の部品とサーバー側のモジュールの関係を示す。
 API の入出力、データベース、認証の判定条件は [認証・認可設計](./auth-design.md) を参照する。
 その後に追加した削除の流れは [本人によるアカウント削除](./auth-design.md#本人によるアカウント削除) を参照する。
 
@@ -21,8 +21,10 @@ flowchart TD
     RegistrationFlow["RegistrationFlow"]
     AccountScreen["AccountScreen"]
     UsernameField["UsernameField"]
+    CategorySelect["AccountCategorySelect"]
     IssuedPasswordView["IssuedPasswordView"]
     SignedInPanel["SignedInPanel"]
+    CategorySampleSection["CategorySampleSection"]
     SessionCheckPanel["SessionCheckPanel"]
 
     RootLayout --> FormsLayout
@@ -36,10 +38,13 @@ flowchart TD
     RegisterGate -->|未ログイン| RegistrationFlow
     LoginForm --> UsernameField
     RegistrationFlow -->|発行前のフォーム| UsernameField
+    RegistrationFlow -->|発行前のフォーム| CategorySelect
     RegistrationFlow -->|パスワード発行後| IssuedPasswordView
 
     AccountPage --> AccountScreen
     AccountScreen -->|認証済み| SignedInPanel
+    SignedInPanel -->|通常表示| CategorySampleSection
+    CategorySampleSection -->|メモの取得先| CategorySelect
     LoginGate -->|確認中・確認不能| SessionCheckPanel
     RegisterGate -->|確認中・確認不能| SessionCheckPanel
     AccountScreen -->|確認中・確認不能| SessionCheckPanel
@@ -48,6 +53,9 @@ flowchart TD
 - フォームの共通レイアウトは `AuthFormUsernameProvider` を通じて、`LoginForm` と `RegistrationFlow` で使うユーザー名を保持する。 [フォームの共通レイアウト](<../src/app/(auth-forms)/layout.tsx>)
 - ルートレイアウトの `SessionEndNoticeProvider` は、`SignedInPanel` が登録したログアウト成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
 - `SignedOutOnly` と `AccountScreen` は `useCurrentAccount` で本人確認を行い、確認不能の場合は `SessionCheckPanel` で再試行を案内する。 [本人確認の Hook](../src/features/auth/client/hooks/use-current-account.ts)
+- `AccountCategorySelect` は登録時の区分とメモの取得先の選択に使う。
+  `CategorySampleSection` は取得先に応じたボタンの操作可否と、API の許可・拒否を表示する。 [区分の選択欄](../src/app/_components/account-category-select.tsx) · [メモの取得と結果表示](../src/app/account/_components/category-sample-section.tsx)
+- 画面の表示文言は `client/messages.ja.ts` に置き、タイトルの文言はページのメタデータからも参照する。 [画面用の文言](../src/features/auth/client/messages.ja.ts)
 
 ログイン済みで `/login` や `/register` を開くと `/account` へ移る。
 未ログインで `/account` を開くと `/login` へ移る。
@@ -61,8 +69,11 @@ flowchart TD
 ```mermaid
 flowchart TD
     Routes["Route Handler<br/>POST /api/accounts ・ POST /api/login<br/>GET /api/me ・ POST /api/logout"]
+    SampleRoute["Route Handler<br/>GET /api/categories/{category}/samples/{sample}"]
     Http["server/http<br/>リクエスト・応答・Cookie"]
     UseCases["use-cases.ts<br/>登録・ログイン・本人確認・ログアウト"]
+    CategorySamples["category-samples.ts<br/>メモの取得を認可"]
+    CategorySampleTexts["server/messages.ja.ts<br/>メモの日本語本文"]
     Password["password.ts<br/>パスワードの生成・ハッシュ化・照合"]
     SessionToken["session-token.ts<br/>トークンの生成・形式確認・ハッシュ化"]
     AccountRepository["account-repository.ts<br/>アカウントの登録・取得"]
@@ -73,6 +84,10 @@ flowchart TD
 
     Routes --> Http
     Routes --> UseCases
+    SampleRoute --> Http
+    SampleRoute --> CategorySamples
+    CategorySamples -->|有効なセッションと本人区分の取得| UseCases
+    CategorySamples -->|許可されたメモの本文| CategorySampleTexts
     Http -->|オリジン設定| Environment
     UseCases --> Password
     UseCases --> SessionToken
@@ -87,6 +102,9 @@ flowchart TD
 各 Route Handler が HTTP の入出力を扱い、対応するユースケースを呼び出す。 [登録](../src/app/api/accounts/route.ts)、[ログイン](../src/app/api/login/route.ts)、[本人確認](../src/app/api/me/route.ts)、[ログアウト](../src/app/api/logout/route.ts)
 
 ユースケースが認証処理を組み立て、リポジトリが SQL を実行する。 [認証ユースケース](../src/features/auth/server/use-cases.ts)、[アカウントのリポジトリ](../src/features/auth/server/repositories/account-repository.ts)、[セッションのリポジトリ](../src/features/auth/server/repositories/session-repository.ts)、[初期スキーマ](../db/schema.sql)
+
+メモ取得では、Route Handler が渡す Cookie から本人の区分を取得し、取得先と一致した場合だけメモを返す。
+メモの日本語本文を `server/messages.ja.ts` に定義し、`category-samples.ts` が区分と種類に対応付ける。 [区分の照合とメモの選択](../src/features/auth/server/category-samples.ts) · [サーバー専用の文言](../src/features/auth/server/messages.ja.ts)
 
 ## ログインから本人情報を表示するまで
 
@@ -120,14 +138,14 @@ sequenceDiagram
     Route->>Auth: getAuthenticatedAccount
     opt Cookie のトークンが所定の形式
         Auth->>DB: トークンのハッシュと<br/>セッション・アカウントの期限を照合
-        DB-->>Auth: 有効な行があればユーザー名
+        DB-->>Auth: 有効な行があればユーザー名と区分
     end
     Auth-->>Route: 本人情報の照合結果
     alt 有効なセッションを確認できた
         Note over Route: 本人情報とセッションに対応する ETag を生成
-        Route-->>Client: 200 と本人のユーザー名、ETag
+        Route-->>Client: 200 と本人のユーザー名、区分、ETag
         Client-->>UI: 応答の形式を確認して本人情報と ETag を渡す
-        Note over UI: SignedInPanel を表示
+        Note over UI: SignedInPanel に区分名と対応する操作色を表示
     else Cookie の欠落・形式不正、または有効な行なし
         Route-->>Client: 401
         Client-->>UI: 未ログイン

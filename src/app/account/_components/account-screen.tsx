@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { Notice } from '../../../components/ui/notice';
 import { useCurrentAccount } from '../../../features/auth/client/hooks/use-current-account';
-import { authMessages } from '../../../features/auth/messages.ja';
+import { authMessages } from '../../../features/auth/client/messages.ja';
 import { SessionCheckPanel } from '../../_components/session-check-panel';
 import { SignedInPanel } from './signed-in-panel';
 
@@ -22,21 +22,23 @@ export function AccountScreen() {
   }, [result.kind, router]);
 
   function recheckAccountAfterDeletionRejection() {
-    // 本人確認をやり直して、以前のユーザー名と開いていた削除確認を表示から外す。
+    // 本人確認をやり直して、以前の本人情報と開いていた削除確認を表示から外す。
     setNeedsDeletionConfirmation(true);
     retry();
   }
 
   if (result.kind === 'authenticated') {
     return (
-      <div className="grid gap-3">
+      <div data-account-category={result.account.category} className="grid gap-3">
         {needsDeletionConfirmation && (
           <Notice kind="error">{authMessages.accountDeletion.reconfirm}</Notice>
         )}
         <SignedInPanel
           username={result.account.username}
+          category={result.account.category}
           etag={result.etag}
           onDeletionConfirmationRejected={recheckAccountAfterDeletionRejection}
+          onSessionInvalid={retry}
         />
       </div>
     );

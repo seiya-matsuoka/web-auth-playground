@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { authMessages } from '../../features/auth/messages.ja';
+import { authMessages } from '../../features/auth/client/messages.ja';
 import { AccountScreen } from './_components/account-screen';
 
 export const metadata: Metadata = { title: authMessages.signedIn.pageTitle };

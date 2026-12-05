@@ -10,13 +10,13 @@ import { Notice } from '../../../../components/ui/notice';
 import { TextField } from '../../../../components/ui/text-field';
 import { requestLogin } from '../../../../features/auth/client/auth-api';
 import { useAuthMutation } from '../../../../features/auth/client/hooks/use-auth-mutation';
+import { authMessages, getAuthErrorMessage } from '../../../../features/auth/client/messages.ja';
 import { useAuthFormUsername } from '../../../../features/auth/client/providers/auth-form-username';
 import { useSessionEndNotice } from '../../../../features/auth/client/providers/session-end-notice';
 import {
   LEARNING_PASSWORD_LENGTH,
   LEARNING_PASSWORD_PATTERN,
 } from '../../../../features/auth/contract';
-import { authMessages, getAuthErrorMessage } from '../../../../features/auth/messages.ja';
 import { UsernameField } from '../../_components/username-field';
 
 const sessionEndMessages = {

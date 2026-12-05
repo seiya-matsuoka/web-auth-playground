@@ -1,6 +1,6 @@
 import { TextField } from '../../../components/ui/text-field';
+import { authMessages } from '../../../features/auth/client/messages.ja';
 import { USERNAME_MAX_LENGTH, USERNAME_PATTERN } from '../../../features/auth/contract';
-import { authMessages } from '../../../features/auth/messages.ja';
 
 type UsernameFieldProps = {
   username: string;

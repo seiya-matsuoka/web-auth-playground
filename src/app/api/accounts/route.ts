@@ -1,8 +1,9 @@
 /*
- * アカウント登録の HTTP 入口として、ユーザー名の検証と登録結果の応答を担当する。
+ * アカウント登録の HTTP 入口として、ユーザー名と区分の検証、登録結果の応答を担当する。
  */
 
 import {
+  isAccountCategory,
   isValidUsernameFormat,
   type RegisterAccountResponse,
 } from '../../../features/auth/contract';
@@ -22,11 +23,16 @@ export const runtime = 'nodejs';
 export function POST(request: Request) {
   return withSameOriginCheck(request, async () => {
     const body = await readJsonObjectBody(request);
-    if (!body || Object.keys(body).length !== 1 || !isValidUsernameFormat(body.username)) {
+    if (
+      !body ||
+      Object.keys(body).length !== 2 ||
+      !isValidUsernameFormat(body.username) ||
+      !isAccountCategory(body.category)
+    ) {
       return createAuthErrorResponse('INVALID_INPUT');
     }
 
-    const account = await registerAccount(body.username);
+    const account = await registerAccount(body.username, body.category);
     if (!account) {
       return createAuthErrorResponse('USERNAME_TAKEN');
     }

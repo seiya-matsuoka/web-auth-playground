@@ -9,19 +9,22 @@ import { ButtonLink } from '../../../../components/ui/button-link';
 import { Notice } from '../../../../components/ui/notice';
 import { requestRegistration } from '../../../../features/auth/client/auth-api';
 import { useAuthMutation } from '../../../../features/auth/client/hooks/use-auth-mutation';
+import { authMessages, getAuthErrorMessage } from '../../../../features/auth/client/messages.ja';
 import { useAuthFormUsername } from '../../../../features/auth/client/providers/auth-form-username';
-import { authMessages, getAuthErrorMessage } from '../../../../features/auth/messages.ja';
+import type { AccountCategory } from '../../../../features/auth/contract';
+import { AccountCategorySelect } from '../../../_components/account-category-select';
 import { UsernameField } from '../../_components/username-field';
 import { IssuedPasswordView } from './issued-password-view';
 
 /**
- * アカウント登録を実行し、登録フォームから発行結果の表示へ切り替える。
+ * 選択した区分でアカウント登録を実行し、登録フォームから発行結果の表示へ切り替える。
  * 発行パスワードの保持は登録ページ内に限る。
  */
 export function RegistrationFlow() {
   const router = useRouter();
   const { username, setUsername } = useAuthFormUsername();
   const { pending, runMutation } = useAuthMutation();
+  const [category, setCategory] = useState<AccountCategory | ''>('');
   const [issuedPassword, setIssuedPassword] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -29,19 +32,23 @@ export function RegistrationFlow() {
 
   function submitRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) {
+    if (busy || category === '') {
       return;
     }
 
     void runMutation(async (signal) => {
       setError(null);
-      const result = await requestRegistration({ username }, signal);
+      const result = await requestRegistration({ username, category }, signal);
       if (signal.aborted) {
         return;
       }
 
       if (result.kind === 'failure') {
-        setError(getAuthErrorMessage(result.code, authMessages.registration.failure));
+        setError(
+          result.code === 'INVALID_INPUT'
+            ? authMessages.registration.invalidInput
+            : getAuthErrorMessage(result.code, authMessages.registration.failure),
+        );
         return;
       }
 
@@ -63,6 +70,12 @@ export function RegistrationFlow() {
           <h1 className="text-page-heading font-semibold">{authMessages.registration.title}</h1>
           <form className="grid gap-3" onSubmit={submitRegistration} autoComplete="off">
             <UsernameField username={username} onUsernameChange={setUsername} disabled={busy} />
+            <AccountCategorySelect
+              label={authMessages.category.label}
+              value={category}
+              onCategoryChange={setCategory}
+              disabled={busy}
+            />
             <div className="flex flex-wrap gap-3">
               <Button type="submit" disabled={busy}>
                 {authMessages.registration.submit}

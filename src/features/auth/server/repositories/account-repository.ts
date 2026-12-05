@@ -5,6 +5,7 @@
 import 'server-only';
 
 import { getPostgresClient } from '../../../../infrastructure/postgres';
+import type { AccountCategory } from '../../contract';
 
 type AccountName = { username: string };
 type AccountCredentials = { id: string; passwordHash: string };
@@ -13,16 +14,18 @@ type AccountCredentials = { id: string; passwordHash: string };
  * アカウントを登録し、同時に登録されたユーザー名の競合も DB の一意性制約で判定する。
  *
  * @param passwordHash 保存用として生成済みの Argon2id ハッシュ。
+ * @param category 登録時の入力を検証した学習用区分。
  * @returns 登録したユーザー名を含む結果。同名の行があれば `undefined`。
  */
 export async function insertAccountIfUsernameAvailable(
   username: string,
   passwordHash: string,
+  category: AccountCategory,
 ): Promise<AccountName | undefined> {
   const sql = getPostgresClient();
   const [account] = await sql<AccountName[]>`
-    INSERT INTO accounts (username, password_hash)
-    VALUES (${username}, ${passwordHash})
+    INSERT INTO accounts (username, password_hash, category)
+    VALUES (${username}, ${passwordHash}, ${category})
     ON CONFLICT (username) DO NOTHING
     RETURNING username
   `;
