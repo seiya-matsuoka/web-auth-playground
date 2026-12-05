@@ -456,7 +456,6 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
   `account-repository.ts` は登録時に区分を保存し、`session-repository.ts` は有効なセッションに対応するユーザー名と区分を取得する。
   実行時の SQL は対応する引数と戻り値とともに各リポジトリで定義し、初期スキーマは `db/schema.sql` に置く。
   `src/features/auth/server/category-samples.ts` が、`getAuthenticatedAccount` を使った取得の認可と、許可されたメモの選択を担当する。
-  `server/messages.ja.ts` が、選択に使うメモの日本語本文を保持する。
 - `src/infrastructure` はサーバーで共有する実行基盤を扱う。
   `env.ts` が実行時設定を読み、`postgres.ts` が初回の DB 操作時に Postgres.js の接続プールを初期化する。
 - `src/features/auth/contract.ts` が API のデータ型、エラーコード、入力形式を定義する。
@@ -473,5 +472,7 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
   `client/providers` の `auth-form-username.tsx` は認証フォームの共通レイアウト配下でユーザー名を共有する。
   ログアウト通知の Provider を `session-end-notice.tsx` の `SessionEndNoticeProvider` に改め、通知の種類を追加する。
   ルートレイアウト配下でログアウトとアカウント削除の成功通知をログイン画面に渡す。
-  `client/messages.ja.ts` に区分名、操作の案内、利用者向けのエラー文言を置く。
-  タイトルの文言は、ページのメタデータと画面コンポーネントで共有する。
+- 認証機能の固定文言は、利用先に応じて配置する。
+  区分名、操作の案内、利用者向けのエラー文言、ページタイトルなどの画面用文言は `src/features/auth/client/messages.ja.ts` に置く。
+  ページのメタデータと画面コンポーネントは、同じタイトル文言を参照する。
+  認可後に返すメモの本文など、サーバーだけが使う固定文言は `src/features/auth/server/messages.ja.ts` に置き、`server-only` で参照範囲を制限する。

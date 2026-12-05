@@ -51,6 +51,10 @@ Compose のヘルスチェックは PostgreSQL が接続を受け付けられる
 DB の起動と疎通確認の後に、`db` サービス内の空の開発用 DB に [初期スキーマ](../db/schema.sql) を適用する。
 区分列を含む `accounts` と `sessions` を作成してからアプリを起動する。
 
+既存のボリュームを再利用する場合は、疎通確認に加え、テーブル定義が現行の初期スキーマと一致していることを確認する。
+初期スキーマの `CREATE TABLE IF NOT EXISTS` は、すでに存在するテーブルの作成を省くため、再適用しても既存の列定義が残る。
+旧スキーマのテーブルがある場合は、空の開発用 DB を用意して初期スキーマを適用する。
+
 ```powershell
 Get-Content -LiteralPath db/schema.sql -Raw |
   docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U web_auth_playground -d web_auth_playground
