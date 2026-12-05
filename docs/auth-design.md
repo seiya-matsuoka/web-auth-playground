@@ -126,25 +126,7 @@ URI は操作対象のリソースに合わせ、取得や削除などの操作�
 期限切れでも行が残っていれば同じ名前の登録は `409` とする。
 削除後に同じ名前を再登録できる場合は、新しい内部 ID とパスワードを発行する。 [PostgreSQL の比較規則](https://www.postgresql.org/docs/current/collation.html#COLLATION-NONDETERMINISTIC) · [PostgreSQL の制約](https://www.postgresql.org/docs/current/ddl-constraints.html)
 
-### 区分列の適用
-
-[初期スキーマ](../db/schema.sql) の `CREATE TABLE IF NOT EXISTS accounts` に続けて、次の 2 文を同じトランザクションに置く。
-空の DB と既存 DB にこのスキーマを適用する。
-
-```sql
-ALTER TABLE accounts
-    ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'a'
-    CONSTRAINT accounts_category_check CHECK (category IN ('a', 'b'));
-
-ALTER TABLE accounts
-    ALTER COLUMN category DROP DEFAULT;
-```
-
-列を初めて追加するときの `DEFAULT 'a'` により、既存アカウントに区分 A を割り当てる。
-追加後に既定値を外し、新規登録では検証済みの区分を必ず挿入する。
-再適用時は列の追加を省略するため、保存済みの区分を保持する。
-アカウントの内部 ID、認証情報と有効期限、関連するセッション行はスキーマ更新後も保持される。
-更新したスキーマを、区分を使うアプリの起動前に適用する。 [PostgreSQL の列追加と既定値](https://www.postgresql.org/docs/18/ddl-alter.html) · [PostgreSQL の ALTER TABLE](https://www.postgresql.org/docs/18/sql-altertable.html)
+初期スキーマで `accounts` を作成するときに必須の `category` 列を定義し、登録時に検証した区分を明示して保存する。 [初期スキーマ](../db/schema.sql)
 
 ### sessions
 
@@ -338,20 +320,16 @@ Cookie がブラウザに残っていても、DB で有効なセッションと�
 - 通信エラー、サーバーエラー、形式が合わない応答では、取得結果を確認できなかったことを伝えて再試行を案内する。
 
 取得先の変更時、取得の開始時、本人情報の再確認時は前の結果を消す。
-取得先と取得結果は本人情報画面のログイン済みの部品内で扱う。
+取得先と取得結果は、本人情報画面のログイン済みの通常表示を担当する部品内で扱う。
 ログアウトや本人削除でログイン済みの表示を終了するときや、履歴復元に備えて本人情報を外すときは、この状態も破棄する。
 部品を外すときは実行中の取得を中断し、応答の反映は有効な取得に限る。
 
 ### メモ取得リクエストの処理
 
 メモ取得は、DB によるセッションの照合と、固定のメモの参照を行う読み取り操作である。
-メモ本文は、区分と種類の組ごとに一件ずつサーバー専用のモジュールに置く。
+メモの日本語本文は [サーバー専用の文言ファイル](../src/features/auth/server/messages.ja.ts) に定義する。
+区分・種類と本文の対応は `category-samples.ts` の `categorySamples` で管理する。
 ボタンごとに別の種類を取得し、同じ区分でも異なる内容を返す。
-
-| 区分 | `guide`（利用案内）                                                   | `hint`（練習ヒント）                                                  |
-| ---- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `a`  | 区分 A の演習では、登録した区分が本人情報に表示されることを確認する。 | 取得先を区分 B に変更し、練習ヒントを押して HTTP 403 を確認する。     |
-| `b`  | 区分 B の演習では、取得先を変えてボタンの状態を見比べる。             | 取得先を区分 A に変更し、利用案内のボタンが無効になることを確認する。 |
 
 1. **入力を受け取る。** `GET /api/categories/{category}/samples/{sample}` の Route Handler が、セッション Cookie とパスの `category`、`sample` を読み、サーバー側の認可処理に渡す。
 2. **本人を確認する。** `getAuthenticatedAccount` でセッションとアカウントの有効性を照合し、本人の区分を取得する。
@@ -433,10 +411,8 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
 画面の操作、HTTP の応答、検証用 DB に保存した区分を照合する。
 区分ごとの動作は、区分 A・B の検証用アカウントでそれぞれ確認する。
 
-- **スキーマの適用と再適用。** 空の DB に適用して区分付きで登録できることを確認する。
-  旧スキーマのアカウントとセッションを用意した DB では、適用後に既存行の区分が `a` になり、内部 ID、有効期限、セッションが保持されることを確認する。
-  既存の有効なセッションによる `GET /api/me` が `200` となり、区分 `a` を返すことを確認する。
-  区分 B のアカウントを作成してから再適用し、区分とアカウント・セッションの行が保持されることも確認する。
+- **初期スキーマの適用。** 空の DB に適用し、`accounts` に必須の `category` 列が作成されることを確認する。
+  DB に区分 A・B を保存でき、区分が欠落している場合や許可値以外の場合は制約で拒否されることを確認する。
 - **登録と本人情報。** フォームの初期値は未選択で、選択した `category` が登録 API に送られる。
   `201` の後に DB に保存された区分、ログイン後と再読み込み後の `GET /api/me`、本人情報画面の区分名と操作色が一致することを確認する。
   `category` の欠落や不正値の登録 API は `400` となり、アカウントが作成されないことを確認する。
@@ -461,6 +437,7 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
 - `src/app` 配下の表示部品は、利用範囲に対応する階層の `_components` に置く。
   画面専用の部品は各ページの `_components`、ログインと登録で共有する `SignedOutOnly` と `UsernameField` は `(auth-forms)/_components` に置く。
   ログイン・登録・本人情報でセッション確認の表示を担う `SessionCheckPanel` は `src/app/_components` に置く。
+  登録とメモの取得先の選択で共有する `AccountCategorySelect` も `src/app/_components` に置く。
   同じ画面で一緒に変化する表示と操作は、コードを続けて追えるよう近くに置く。
   部品として独立した役割があり、分けることで呼び出しや状態の流れが理解しやすくなる場合に切り出す。
   登録画面の `RegistrationFlow` が区分選択を含むフォームの表示、送信と発行結果への切り替えを担当し、`IssuedPasswordView` が発行パスワードの表示とコピーを担当する。
@@ -477,12 +454,13 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
   アカウント用とセッション用のリポジトリは `src/features/auth/server/repositories` に置く。
   アカウントと全セッションの削除を行う `deleteAccountForValidSession` は `account-repository.ts` に置く。
   `account-repository.ts` は登録時に区分を保存し、`session-repository.ts` は有効なセッションに対応するユーザー名と区分を取得する。
-  実行時の SQL は対応する引数と戻り値とともに各リポジトリで定義し、初期スキーマと区分列の適用は `db/schema.sql` に置く。
-  `src/features/auth/server/category-samples.ts` が、`getAuthenticatedAccount` を使った取得の認可と、認可に成功した場合に返すメモを扱う。
+  実行時の SQL は対応する引数と戻り値とともに各リポジトリで定義し、初期スキーマは `db/schema.sql` に置く。
+  `src/features/auth/server/category-samples.ts` が、`getAuthenticatedAccount` を使った取得の認可と、許可されたメモの選択を担当する。
+  `server/messages.ja.ts` が、選択に使うメモの日本語本文を保持する。
 - `src/infrastructure` はサーバーで共有する実行基盤を扱う。
   `env.ts` が実行時設定を読み、`postgres.ts` が初回の DB 操作時に Postgres.js の接続プールを初期化する。
 - `src/features/auth/contract.ts` が API のデータ型、エラーコード、入力形式を定義する。
-  区分とメモの種類の許可値を画面とサーバーで共有し、区分名と操作の文言は `messages.ja.ts` で扱う。
+  区分とメモの種類の許可値を画面とサーバーで共有する。
   同じ機能の `client/auth-api.ts` が通信と応答の検証を担う。
   `requestCategorySample` は、取得先と種類をパスに指定してメモを要求し、応答を画面で扱う結果に変換する。
   削除の通信を行う `requestAccountDeletion` は `GET /api/me` で取得した `ETag` を `If-Match` に指定し、`client/auth-api.ts` の `requestNoContent` を利用する。
@@ -495,4 +473,5 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
   `client/providers` の `auth-form-username.tsx` は認証フォームの共通レイアウト配下でユーザー名を共有する。
   ログアウト通知の Provider を `session-end-notice.tsx` の `SessionEndNoticeProvider` に改め、通知の種類を追加する。
   ルートレイアウト配下でログアウトとアカウント削除の成功通知をログイン画面に渡す。
-  同じ機能の直下にある `messages.ja.ts` の文言は、ページの文書タイトルと画面コンポーネントで共有する。
+  `client/messages.ja.ts` に区分名、操作の案内、利用者向けのエラー文言を置く。
+  タイトルの文言は、ページのメタデータと画面コンポーネントで共有する。
