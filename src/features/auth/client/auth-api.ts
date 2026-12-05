@@ -1,14 +1,18 @@
 /*
- * ブラウザから認証 API を呼び出し、応答を検証して画面が判断できる結果に変換する。
+ * ブラウザから認証・認可 API を呼び出し、応答を検証して画面が判断できる結果に変換する。
  */
 
 import {
+  isAccountCategory,
   isAuthErrorCode,
   isCurrentAccountETag,
   isJsonObject,
   isLearningPasswordFormat,
   isValidUsernameFormat,
+  type AccountCategory,
   type AuthErrorCode,
+  type CategorySampleKind,
+  type CategorySampleResponse,
   type CurrentAccountResponse,
   type LoginRequest,
   type RegisterAccountRequest,
@@ -22,6 +26,13 @@ type NoContentResult = { kind: 'success' } | AuthRequestFailure;
 
 export type CurrentAccountResult =
   | { kind: 'authenticated'; account: CurrentAccountResponse; etag: string }
+  | { kind: 'unauthenticated' }
+  | { kind: 'unavailable' };
+
+/** メモの表示、区分による拒否、本人の再確認、再試行を画面で切り替えるための結果。 */
+export type CategorySampleResult =
+  | { kind: 'allowed'; sample: CategorySampleResponse }
+  | { kind: 'forbidden' }
   | { kind: 'unauthenticated' }
   | { kind: 'unavailable' };
 
@@ -40,19 +51,70 @@ export async function getCurrentAccount(signal: AbortSignal): Promise<CurrentAcc
     }
 
     if (response.status === 200) {
-      // 画面に表示するユーザー名と、削除の確定時に使う ETag を同じ応答から取得する。
+      // 画面に表示するユーザー名・区分と、削除の確定時に使う ETag を同じ応答から取得する。
       const body: unknown = await response.json();
       const etag = response.headers.get('ETag');
       if (
         isJsonObject(body) &&
         isValidUsernameFormat(body.username) &&
+        isAccountCategory(body.category) &&
         isCurrentAccountETag(etag)
       ) {
-        return { kind: 'authenticated', account: { username: body.username }, etag };
+        return {
+          kind: 'authenticated',
+          account: { username: body.username, category: body.category },
+          etag,
+        };
       }
     }
   } catch {
     // 通信や JSON の読み取りに失敗した場合も、画面で再試行を案内できる結果にまとめる。
+  }
+  return { kind: 'unavailable' };
+}
+
+/**
+ * 取得先の区分と種類を指定し、認可の結果と表示できるメモを取得する。
+ *
+ * @param signal 本人確認のやり直しやページ離脱で取得を中断するためのシグナル。
+ * @returns 取得内容、区分の拒否、未認証、取得結果を確認できない状態のいずれか。
+ */
+export async function requestCategorySample(
+  category: AccountCategory,
+  sample: CategorySampleKind,
+  signal: AbortSignal,
+): Promise<CategorySampleResult> {
+  try {
+    const response = await fetch(`/api/categories/${category}/samples/${sample}`, {
+      cache: 'no-store',
+      signal,
+    });
+
+    if (response.status === 401) {
+      return { kind: 'unauthenticated' };
+    }
+
+    if (response.status === 403) {
+      const failure = await readAuthFailure(response);
+      if (failure.code === 'FORBIDDEN_CATEGORY') {
+        return { kind: 'forbidden' };
+      }
+    }
+
+    if (response.status === 200) {
+      const body: unknown = await response.json();
+      // 許可を表示する前に、応答が今回の取得対象に対応していることを確かめる。
+      if (
+        isJsonObject(body) &&
+        body.category === category &&
+        body.sample === sample &&
+        typeof body.text === 'string'
+      ) {
+        return { kind: 'allowed', sample: { category, sample, text: body.text } };
+      }
+    }
+  } catch {
+    // 通信や JSON の読み取りの失敗は、再試行を案内する結果にまとめる。
   }
   return { kind: 'unavailable' };
 }

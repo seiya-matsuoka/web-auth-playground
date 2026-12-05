@@ -1,5 +1,5 @@
 /*
- * 認証 API のエラーコードとステータスの対応、応答のキャッシュ制御を定義する。
+ * 認証・認可 API のエラーコードとステータスの対応、応答のキャッシュ制御を定義する。
  */
 
 import 'server-only';
@@ -16,13 +16,14 @@ const statusByErrorCode: Record<AuthErrorCode, number> = {
   INVALID_CREDENTIALS: 401,
   UNAUTHENTICATED: 401,
   FORBIDDEN_ORIGIN: 403,
+  FORBIDDEN_CATEGORY: 403,
   PRECONDITION_FAILED: 412,
   PRECONDITION_REQUIRED: 428,
   SERVER_ERROR: 500,
 };
 
 /**
- * 発行パスワードや本人情報を返す際の JSON 応答に `Cache-Control: no-store` を適用する。
+ * 発行パスワード、本人情報、区分専用メモなどの JSON 応答に `Cache-Control: no-store` を適用する。
  *
  * @param body 呼び出し元で公開する項目を選別済みの JSON データ。
  */

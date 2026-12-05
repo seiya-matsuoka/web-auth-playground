@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     -- 検索と一意性制約の両方で、英字の大文字と小文字を区別する。
     username text COLLATE "C" NOT NULL UNIQUE CHECK (username ~ '^[A-Za-z0-9]{3,16}$'),
+    category text NOT NULL CHECK (category IN ('a', 'b')),
     password_hash text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at timestamptz NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL '24 hours')

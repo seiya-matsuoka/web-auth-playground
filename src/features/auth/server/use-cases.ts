@@ -4,6 +4,7 @@
 
 import 'server-only';
 
+import type { AccountCategory } from '../contract';
 import { generateLearningPassword, hashLearningPassword, verifyLearningPassword } from './password';
 import {
   deleteAccountForValidSession,
@@ -21,12 +22,13 @@ import { generateSessionToken, hashSessionToken, isSessionTokenFormat } from './
  * 未使用のユーザー名で学習用アカウントを登録する。
  *
  * @param username 入力形式を確認済みのユーザー名。
+ * @param category 利用者が選んだ検証済みの区分。
  * @returns 登録したユーザー名と今回発行したパスワード。同名のアカウントがあれば `undefined`。
  */
-export async function registerAccount(username: string) {
+export async function registerAccount(username: string, category: AccountCategory) {
   const password = generateLearningPassword();
   const passwordHash = await hashLearningPassword(password);
-  const account = await insertAccountIfUsernameAvailable(username, passwordHash);
+  const account = await insertAccountIfUsernameAvailable(username, passwordHash, category);
   return account ? { username: account.username, password } : undefined;
 }
 
@@ -56,7 +58,7 @@ export async function logInWithPassword(
  * DB の照合処理で例外が起きた場合は、返した Promise が拒否される。
  *
  * @param token セッション Cookie の値。Cookie がなければ `undefined`。
- * @returns 本人のユーザー名を含む結果。有効なセッションを確認できなければ `undefined`。
+ * @returns 本人のユーザー名と区分。有効なセッションを確認できなければ `undefined`。
  */
 export async function getAuthenticatedAccount(token: string | undefined) {
   if (!isSessionTokenFormat(token)) {

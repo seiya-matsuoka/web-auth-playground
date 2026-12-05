@@ -6,6 +6,7 @@
 import 'server-only';
 
 import { getPostgresClient } from '../../../../infrastructure/postgres';
+import type { CurrentAccountResponse } from '../../contract';
 
 /**
  * パスワード照合後にアカウントの有効性を再確認してセッションを作成する。
@@ -37,15 +38,15 @@ export async function createSessionForActiveAccount(
  * セッションとアカウントの有効性を確認し、対応する本人情報を取得する。
  *
  * @param tokenHash Cookie から受け取ったトークンのハッシュ。
- * @returns 有効な組み合わせに対応するユーザー名を含む結果。条件を満たす行がなければ `undefined`。
+ * @returns 有効な組み合わせに対応するユーザー名と現在の区分。条件を満たす行がなければ `undefined`。
  */
 export async function findAccountForValidSession(
   tokenHash: string,
-): Promise<{ username: string } | undefined> {
+): Promise<CurrentAccountResponse | undefined> {
   const sql = getPostgresClient();
   // 両方の期限を同じ SQL の時刻で評価する。
-  const [account] = await sql<{ username: string }[]>`
-    SELECT accounts.username
+  const [account] = await sql<CurrentAccountResponse[]>`
+    SELECT accounts.username, accounts.category
     FROM sessions
     INNER JOIN accounts ON accounts.id = sessions.account_id
     WHERE sessions.token_hash = ${tokenHash}
