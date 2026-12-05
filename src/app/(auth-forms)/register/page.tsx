@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { authMessages } from '../../../features/auth/messages.ja';
+import { authMessages } from '../../../features/auth/client/messages.ja';
 import { SignedOutOnly } from '../_components/signed-out-only';
 import { RegistrationFlow } from './_components/registration-flow';
 
