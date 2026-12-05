@@ -6,23 +6,29 @@ import { Button } from '../../../components/ui/button';
 import { Notice } from '../../../components/ui/notice';
 import { requestAccountDeletion, requestLogout } from '../../../features/auth/client/auth-api';
 import { useAuthMutation } from '../../../features/auth/client/hooks/use-auth-mutation';
+import { authMessages, getAuthErrorMessage } from '../../../features/auth/client/messages.ja';
 import {
   useSessionEndNotice,
   type SessionEndReason,
 } from '../../../features/auth/client/providers/session-end-notice';
-import { authMessages, getAuthErrorMessage } from '../../../features/auth/messages.ja';
+import type { AccountCategory } from '../../../features/auth/contract';
+import { CategorySampleSection } from './category-sample-section';
 
 type SignedInPanelProps = {
   username: string;
+  category: AccountCategory;
   etag: string;
   onDeletionConfirmationRejected: () => void;
+  onSessionInvalid: () => void;
 };
 
 /** 本人情報と削除の確認を表示し、ログアウトまたはアカウント削除の結果に応じて案内する。 */
 export function SignedInPanel({
   username,
+  category,
   etag,
   onDeletionConfirmationRejected,
+  onSessionInvalid,
 }: SignedInPanelProps) {
   const router = useRouter();
   const { announce } = useSessionEndNotice();
@@ -109,6 +115,9 @@ export function SignedInPanel({
           <p>
             {authMessages.username.label} {username}
           </p>
+          <p>
+            {authMessages.category.label} {authMessages.category.names[category]}
+          </p>
           {confirmingDeletion ? (
             <section
               aria-labelledby="account-deletion-title"
@@ -132,19 +141,26 @@ export function SignedInPanel({
               </div>
             </section>
           ) : (
-            <div className="flex flex-wrap gap-3">
-              <Button onClick={() => endSession('logout')} disabled={busy}>
-                {authMessages.signedIn.logout}
-              </Button>
-              <Button
-                ref={openDeletionButton}
-                variant="secondary"
-                onClick={openDeletionConfirmation}
+            <>
+              <CategorySampleSection
+                category={category}
                 disabled={busy}
-              >
-                {authMessages.accountDeletion.open}
-              </Button>
-            </div>
+                onUnauthenticated={onSessionInvalid}
+              />
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={() => endSession('logout')} disabled={busy}>
+                  {authMessages.signedIn.logout}
+                </Button>
+                <Button
+                  ref={openDeletionButton}
+                  variant="secondary"
+                  onClick={openDeletionConfirmation}
+                  disabled={busy}
+                >
+                  {authMessages.accountDeletion.open}
+                </Button>
+              </div>
+            </>
           )}
         </>
       )}
