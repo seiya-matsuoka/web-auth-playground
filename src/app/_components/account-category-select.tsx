@@ -12,7 +12,7 @@ type AccountCategorySelectProps = {
   disabled?: boolean;
 };
 
-/** 登録とメモの取得先の選択で、共通の学習用区分を選べる入力欄を提供する。 */
+/** 登録と区分別の情報取得で使う共通の区分選択欄。 */
 export function AccountCategorySelect({
   label,
   value,
