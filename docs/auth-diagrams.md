@@ -1,6 +1,6 @@
 # web-auth-playground 認証フローの構成図
 
-登録・ログイン・本人情報の取得・ログアウトと、区分専用メモの取得について、画面の部品とサーバー側のモジュールの関係を示す。
+登録・ログイン・本人情報の取得・ログアウトと、区分専用メモ・有効アカウント数の取得について、画面の部品とサーバー側のモジュールの関係を示す。
 API の入出力、データベース、認証の判定条件は [認証・認可設計](./auth-design.md) を参照する。
 その後に追加した削除の流れは [本人によるアカウント削除](./auth-design.md#本人によるアカウント削除) を参照する。
 
@@ -24,7 +24,7 @@ flowchart TD
     CategorySelect["AccountCategorySelect"]
     IssuedPasswordView["IssuedPasswordView"]
     SignedInPanel["SignedInPanel"]
-    CategorySampleSection["CategorySampleSection"]
+    CategoryInformationSection["CategoryInformationSection"]
     SessionCheckPanel["SessionCheckPanel"]
 
     RootLayout --> FormsLayout
@@ -43,8 +43,8 @@ flowchart TD
 
     AccountPage --> AccountScreen
     AccountScreen -->|認証済み| SignedInPanel
-    SignedInPanel -->|通常表示| CategorySampleSection
-    CategorySampleSection -->|メモの取得先| CategorySelect
+    SignedInPanel -->|通常表示| CategoryInformationSection
+    CategoryInformationSection -->|メモと件数の取得先| CategorySelect
     LoginGate -->|確認中・確認不能| SessionCheckPanel
     RegisterGate -->|確認中・確認不能| SessionCheckPanel
     AccountScreen -->|確認中・確認不能| SessionCheckPanel
@@ -53,8 +53,8 @@ flowchart TD
 - フォームの共通レイアウトは `AuthFormUsernameProvider` を通じて、`LoginForm` と `RegistrationFlow` で使うユーザー名を保持する。 [フォームの共通レイアウト](<../src/app/(auth-forms)/layout.tsx>)
 - ルートレイアウトの `SessionEndNoticeProvider` は、`SignedInPanel` が登録したログアウト成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
 - `SignedOutOnly` と `AccountScreen` は `useCurrentAccount` で本人確認を行い、確認不能の場合は `SessionCheckPanel` で再試行を案内する。 [本人確認の Hook](../src/features/auth/client/hooks/use-current-account.ts)
-- `AccountCategorySelect` は登録時の区分とメモの取得先の選択に使う。
-  `CategorySampleSection` は取得先に応じたボタンの操作可否と、API の許可・拒否を表示する。 [区分の選択欄](../src/app/_components/account-category-select.tsx) · [メモの取得と結果表示](../src/app/account/_components/category-sample-section.tsx)
+- `AccountCategorySelect` は登録時の区分と、メモ・件数を取得する区分の選択に使う。
+  `CategoryInformationSection` はメモと件数で取得先・通信中の状態・結果欄を共有し、API の許可・拒否を表示する。 [区分の選択欄](../src/app/_components/account-category-select.tsx) · [区分別の情報の取得と結果表示](../src/app/account/_components/category-information-section.tsx)
 - 画面の表示文言は `client/messages.ja.ts` に置き、タイトルの文言はページのメタデータからも参照する。 [画面用の文言](../src/features/auth/client/messages.ja.ts)
 
 ログイン済みで `/login` や `/register` を開くと `/account` へ移る。
@@ -70,14 +70,16 @@ flowchart TD
 flowchart TD
     Routes["Route Handler<br/>POST /api/accounts ・ POST /api/login<br/>GET /api/me ・ POST /api/logout"]
     SampleRoute["Route Handler<br/>GET /api/categories/{category}/samples/{sample}"]
+    CountRoute["Route Handler<br/>GET /api/categories/{category}/active-account-count"]
     Http["server/http<br/>リクエスト・応答・Cookie"]
     UseCases["use-cases.ts<br/>登録・ログイン・本人確認・ログアウト"]
     CategorySamples["category-samples.ts<br/>メモの取得を認可"]
+    ActiveAccountCount["active-account-count.ts<br/>有効アカウント数の取得を認可"]
     CategorySampleTexts["server/messages.ja.ts<br/>メモの日本語本文"]
     Password["password.ts<br/>パスワードの生成・ハッシュ化・照合"]
     SessionToken["session-token.ts<br/>トークンの生成・形式確認・ハッシュ化"]
     AccountRepository["account-repository.ts<br/>アカウントの登録・取得"]
-    SessionRepository["session-repository.ts<br/>セッションの作成・照合・失効"]
+    SessionRepository["session-repository.ts<br/>セッションの作成・照合・失効<br/>有効アカウント数の集計"]
     Connection["infrastructure/postgres.ts<br/>接続プール"]
     Environment["infrastructure/env.ts<br/>実行時設定"]
     Database[("PostgreSQL<br/>accounts / sessions")]
@@ -86,8 +88,12 @@ flowchart TD
     Routes --> UseCases
     SampleRoute --> Http
     SampleRoute --> CategorySamples
+    CountRoute --> Http
+    CountRoute --> ActiveAccountCount
     CategorySamples -->|有効なセッションと本人区分の取得| UseCases
     CategorySamples -->|許可されたメモの本文| CategorySampleTexts
+    ActiveAccountCount -->|形式確認とハッシュ化| SessionToken
+    ActiveAccountCount -->|本人区分の照合と集計| SessionRepository
     Http -->|オリジン設定| Environment
     UseCases --> Password
     UseCases --> SessionToken
@@ -105,6 +111,8 @@ flowchart TD
 
 メモ取得では、Route Handler が渡す Cookie から本人の区分を取得し、取得先と一致した場合だけメモを返す。
 メモの日本語本文を `server/messages.ja.ts` に定義し、`category-samples.ts` が区分と種類に対応付ける。 [区分の照合とメモの選択](../src/features/auth/server/category-samples.ts) · [サーバー専用の文言](../src/features/auth/server/messages.ja.ts)
+
+件数取得では、セッションの有効性と本人区分を照合し、許可できる場合に同じ SQL 文で有効アカウント数を集計する。 [件数取得の認可](../src/features/auth/server/active-account-count.ts) · [有効アカウント数の取得の設計](./auth-design.md#有効アカウント数の取得)
 
 ## ログインから本人情報を表示するまで
 
