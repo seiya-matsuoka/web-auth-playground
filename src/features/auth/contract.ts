@@ -16,7 +16,7 @@ const learningPasswordFormat = new RegExp(`^${LEARNING_PASSWORD_PATTERN}$`);
 export const ACCOUNT_CATEGORIES = ['a', 'b'] as const;
 const categorySampleKinds = ['guide', 'hint'] as const;
 
-/** 登録時に選択し、専用メモの認可に使う学習用区分。 */
+/** 登録時に選択し、区分別の情報取得の認可に使う学習用区分。 */
 export type AccountCategory = (typeof ACCOUNT_CATEGORIES)[number];
 /** 同じ区分について画面の二つのボタンから取得するメモの種類。 */
 export type CategorySampleKind = (typeof categorySampleKinds)[number];
@@ -32,6 +32,8 @@ export type CategorySampleResponse = {
   sample: CategorySampleKind;
   text: string;
 };
+/** 認可された区分と、本人を含む有効アカウント数。 */
+export type ActiveAccountCountResponse = { category: AccountCategory; count: number };
 
 const authErrorCodes = [
   'INVALID_INPUT',
@@ -67,6 +69,11 @@ export function isJsonObject(value: unknown): value is Record<string, unknown> {
 /** 入力や応答の区分を、アプリが扱う値に絞る。 */
 export function isAccountCategory(value: unknown): value is AccountCategory {
   return ACCOUNT_CATEGORIES.some((category) => category === value);
+}
+
+/** 本人を含む件数を JSON の数値として正確に表せることを確認する。 */
+export function isValidActiveAccountCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
 /** パスで指定されたメモの種類が定義済みかを確認する。 */
