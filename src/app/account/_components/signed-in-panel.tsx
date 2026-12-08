@@ -12,7 +12,7 @@ import {
   type SessionEndReason,
 } from '../../../features/auth/client/providers/session-end-notice';
 import type { AccountCategory } from '../../../features/auth/contract';
-import { CategorySampleSection } from './category-sample-section';
+import { CategoryInformationSection } from './category-information-section';
 
 type SignedInPanelProps = {
   username: string;
@@ -142,7 +142,7 @@ export function SignedInPanel({
             </section>
           ) : (
             <>
-              <CategorySampleSection
+              <CategoryInformationSection
                 category={category}
                 disabled={busy}
                 onUnauthenticated={onSessionInvalid}

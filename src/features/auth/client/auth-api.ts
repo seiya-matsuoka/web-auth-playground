@@ -8,8 +8,10 @@ import {
   isCurrentAccountETag,
   isJsonObject,
   isLearningPasswordFormat,
+  isValidActiveAccountCount,
   isValidUsernameFormat,
   type AccountCategory,
+  type ActiveAccountCountResponse,
   type AuthErrorCode,
   type CategorySampleKind,
   type CategorySampleResponse,
@@ -29,12 +31,17 @@ export type CurrentAccountResult =
   | { kind: 'unauthenticated' }
   | { kind: 'unavailable' };
 
-/** メモの表示、区分による拒否、本人の再確認、再試行を画面で切り替えるための結果。 */
-export type CategorySampleResult =
-  | { kind: 'allowed'; sample: CategorySampleResponse }
-  | { kind: 'forbidden' }
-  | { kind: 'unauthenticated' }
-  | { kind: 'unavailable' };
+/** メモと件数の取得で共通する、区分の拒否、本人の再確認、再試行を表す結果。 */
+type CategoryInformationFailure =
+  { kind: 'forbidden' } | { kind: 'unauthenticated' } | { kind: 'unavailable' };
+
+/** 取得を許可されたメモ、または画面で案内する取得失敗。 */
+type CategorySampleRequestResult =
+  { kind: 'allowed'; sample: CategorySampleResponse } | CategoryInformationFailure;
+
+/** 取得を許可された有効アカウント数、または画面で案内する取得失敗。 */
+type ActiveAccountCountRequestResult =
+  { kind: 'allowed'; accountCount: ActiveAccountCountResponse } | CategoryInformationFailure;
 
 /**
  * 現在のセッションに対応する本人情報を認証 API に問い合わせる。
@@ -83,12 +90,59 @@ export async function requestCategorySample(
   category: AccountCategory,
   sample: CategorySampleKind,
   signal: AbortSignal,
-): Promise<CategorySampleResult> {
+): Promise<CategorySampleRequestResult> {
+  const result = await requestCategoryInformation(
+    `/api/categories/${category}/samples/${sample}`,
+    signal,
+  );
+  if (result.kind !== 'received') {
+    return result;
+  }
+
+  const { body } = result;
+  // 許可を表示する前に、応答が今回の取得対象に対応していることを確かめる。
+  if (
+    isJsonObject(body) &&
+    body.category === category &&
+    body.sample === sample &&
+    typeof body.text === 'string'
+  ) {
+    return { kind: 'allowed', sample: { category, sample, text: body.text } };
+  }
+  return { kind: 'unavailable' };
+}
+
+/**
+ * 取得先の区分を指定し、応答の区分と件数を確かめてから画面へ渡す。
+ *
+ * @param signal 本人確認のやり直しやページ離脱で取得を中断するためのシグナル。
+ */
+export async function requestActiveAccountCount(
+  category: AccountCategory,
+  signal: AbortSignal,
+): Promise<ActiveAccountCountRequestResult> {
+  const result = await requestCategoryInformation(
+    `/api/categories/${category}/active-account-count`,
+    signal,
+  );
+  if (result.kind !== 'received') {
+    return result;
+  }
+
+  const { body } = result;
+  if (isJsonObject(body) && body.category === category && isValidActiveAccountCount(body.count)) {
+    return { kind: 'allowed', accountCount: { category, count: body.count } };
+  }
+  return { kind: 'unavailable' };
+}
+
+/** 区分による情報取得で共通する応答を判定し、成功時の JSON を各取得処理へ渡す。 */
+async function requestCategoryInformation(
+  path: string,
+  signal: AbortSignal,
+): Promise<{ kind: 'received'; body: unknown } | CategoryInformationFailure> {
   try {
-    const response = await fetch(`/api/categories/${category}/samples/${sample}`, {
-      cache: 'no-store',
-      signal,
-    });
+    const response = await fetch(path, { cache: 'no-store', signal });
 
     if (response.status === 401) {
       return { kind: 'unauthenticated' };
@@ -103,15 +157,7 @@ export async function requestCategorySample(
 
     if (response.status === 200) {
       const body: unknown = await response.json();
-      // 許可を表示する前に、応答が今回の取得対象に対応していることを確かめる。
-      if (
-        isJsonObject(body) &&
-        body.category === category &&
-        body.sample === sample &&
-        typeof body.text === 'string'
-      ) {
-        return { kind: 'allowed', sample: { category, sample, text: body.text } };
-      }
+      return { kind: 'received', body };
     }
   } catch {
     // 通信や JSON の読み取りの失敗は、再試行を案内する結果にまとめる。

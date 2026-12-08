@@ -48,16 +48,23 @@ export const authMessages = {
     logoutSuccess: 'ログアウトしました。',
     logoutFailure: 'ログアウトできませんでした。もう一度お試しください。',
   },
-  categorySample: {
-    title: '区分専用メモ',
+  categoryInformation: {
+    title: '区分別の情報',
     target: '取得先の区分',
     guide: '利用案内を取得',
     hint: '練習ヒントを取得',
     guideAvailability: '利用案内は本人と同じ区分を選んだときに取得できます。',
     allowed: '許可（HTTP 200）',
     forbidden: '拒否（HTTP 403）',
-    forbiddenMessage: 'この区分のメモは取得できません。',
-    failure: 'メモを取得できませんでした。もう一度お試しください。',
+    sample: {
+      forbidden: 'この区分のメモは取得できません。',
+      unavailable: 'メモを取得できませんでした。もう一度お試しください。',
+    },
+    count: {
+      button: '有効アカウント数を取得',
+      forbidden: 'この区分の有効アカウント数は取得できません。',
+      unavailable: '有効アカウント数を取得できませんでした。もう一度お試しください。',
+    },
   },
   accountDeletion: {
     open: 'アカウントを削除',
@@ -82,4 +89,9 @@ const errorMessages: Partial<Record<AuthErrorCode, string>> = {
 
 export function getAuthErrorMessage(code: AuthErrorCode | undefined, fallback: string): string {
   return code ? (errorMessages[code] ?? fallback) : fallback;
+}
+
+/** 取得先の区分名と確認済みの件数から、本人情報画面で使う表示文を組み立てる。 */
+export function formatActiveAccountCountMessage(categoryName: string, count: number): string {
+  return `${categoryName} の有効アカウント数は ${count} 件です。`;
 }
