@@ -25,7 +25,8 @@ const categorySamples: Record<AccountCategory, Record<CategorySampleKind, string
   },
 };
 
-type CategorySampleResult =
+/** HTTP の応答に変換する、許可されたメモまたは拒否理由。 */
+type CategorySampleAuthorizationResult =
   | { kind: 'allowed'; body: CategorySampleResponse }
   | { kind: 'rejected'; code: 'UNAUTHENTICATED' | 'INVALID_INPUT' | 'FORBIDDEN_CATEGORY' };
 
@@ -41,7 +42,7 @@ export async function getCategorySampleForSession(
   token: string | undefined,
   category: string,
   sample: string,
-): Promise<CategorySampleResult> {
+): Promise<CategorySampleAuthorizationResult> {
   const account = await getAuthenticatedAccount(token);
   if (!account) {
     return { kind: 'rejected', code: 'UNAUTHENTICATED' };
