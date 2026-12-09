@@ -97,6 +97,11 @@ URI は操作対象のリソースに合わせ、取得や削除などの操作�
 | サーバー側の認証・認可処理 | アカウントの登録・削除、パスワードの照合、セッションの発行・照合・失効、区分に基づく情報取得の許可・拒否を組み立てる。     |
 | DB 処理                    | Postgres.js のパラメーター化クエリで読み書きを行う。同名登録の競合とセッションの期限判定を DB で扱う。                     |
 
+未認証、入力不正、認可拒否などの想定される失敗は、処理の戻り値で表す。
+Route Handler はその結果を所定の HTTP ステータスとエラーコードに変換する。
+DB 障害や集計結果の異常などの例外は、共通の `withAuthApiErrorHandling` で `500`（`SERVER_ERROR`）に変換する。
+明示的に投げる内部例外のメッセージは、既存の表記に合わせて英語で記述する。
+
 サーバーは Node.js 上で動作する。
 `GET /api/me` では、Route Handler が `request.cookies.get(SESSION_COOKIE_NAME)?.value` で照合用の値を読み、サーバー側の `getAuthenticatedAccount` を呼ぶ。
 照合した本人情報とセッションに対応する `ETag` は、Route Handler が生成し、成功応答のヘッダーに付ける。
@@ -514,15 +519,21 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
   アカウントと全セッションの削除を行う `deleteAccountForValidSession` は `account-repository.ts` に置く。
   `account-repository.ts` は登録時に区分を保存する。
   `session-repository.ts` は有効なセッションに対応する本人情報を取得し、件数取得に必要な本人区分の照合と集計も担当する。
+  DB から取得する行や問い合わせ結果の型は、リポジトリ内に定義する。
+  ドライバー固有の値は、リポジトリで呼び出し元が扱う表現に変換する。
   実行時の SQL は対応する引数と戻り値とともに各リポジトリで定義し、初期スキーマは `db/schema.sql` に置く。
   `src/features/auth/server/category-samples.ts` が、`getAuthenticatedAccount` を使った取得の認可と、許可されたメモの選択を担当する。
   `src/features/auth/server/active-account-count.ts` の `getActiveAccountCountForSession` が、Cookie の検証、リポジトリの呼び出し、件数取得の許可・拒否の判定を担当する。
 - `src/infrastructure` はサーバーで共有する実行基盤を扱う。
   `env.ts` が実行時設定を読み、`postgres.ts` が初回の DB 操作時に Postgres.js の接続プールを初期化する。
-- `src/features/auth/contract.ts` が API のデータ型、エラーコード、入力形式を定義する。
+- `src/features/auth/contract.ts` は、HTTP API の入出力の型とエラーコード、画面とサーバーで共有する値や検証関数を定義する。
   区分とメモの種類の許可値を画面とサーバーで共有する。
   件数取得の成功応答は `ActiveAccountCountResponse` として定義する。
-  同じ機能の `client/auth-api.ts` が通信と応答の検証を担う。
+- 個別の処理に固有の型や定数は、その処理を担当するモジュールに置く。
+  例えば、セッション Cookie の名前は、サーバー側の HTTP 処理を担う `server/http/session-cookie.ts` に置く。
+  型や定数は、ほかのモジュールから直接参照する必要がある場合に公開する。
+  同じ機能でも役割が異なる型は、`ActiveAccountCountAuthorizationResult` と `ActiveAccountCountRequestResult` のように役割が分かる名前にする。
+- 認証機能の `client/auth-api.ts` が通信と応答の検証を担う。
   `requestCategorySample` は、取得先と種類をパスに指定してメモを要求し、応答を画面で扱う結果に変換する。
   `requestActiveAccountCount` は、取得先をパスに指定して有効アカウント数を要求し、応答を画面で扱う結果に変換する。
   削除の通信を行う `requestAccountDeletion` は `GET /api/me` で取得した `ETag` を `If-Match` に指定し、`client/auth-api.ts` の `requestNoContent` を利用する。
@@ -535,7 +546,10 @@ Cookie を共有しない二つの検証用ブラウザ環境で同じアカウ�
   `client/providers` の `auth-form-username.tsx` は認証フォームの共通レイアウト配下でユーザー名を共有する。
   ログアウト通知の Provider を `session-end-notice.tsx` の `SessionEndNoticeProvider` に改め、通知の種類を追加する。
   ルートレイアウト配下でログアウトとアカウント削除の成功通知をログイン画面に渡す。
-- 認証機能の固定文言は、利用先に応じて配置する。
-  区分名、操作の案内、利用者向けのエラー文言、ページタイトルなどの画面用文言は `src/features/auth/client/messages.ja.ts` に置く。
+- 認証機能の文言は、利用先に応じて配置する。
+  画面用の文言は `src/features/auth/client/messages.ja.ts` に置く。
+  区分名、操作の案内、ページタイトルなどの固定文言は `authMessages`、API のエラーコードに対応する文言は `errorMessages` で管理する。
+  区分名や件数を差し込む表示文は、同じ文言モジュールの独立した関数で組み立てる。
+  応答の検証は API 呼び出しの処理、表示の判断は画面コンポーネントが担当する。
   ページのメタデータと画面コンポーネントは、同じタイトル文言を参照する。
   認可後に返すメモの本文など、サーバーだけが使う固定文言は `src/features/auth/server/messages.ja.ts` に置き、`server-only` で参照範囲を制限する。
