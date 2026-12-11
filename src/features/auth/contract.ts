@@ -16,7 +16,7 @@ const learningPasswordFormat = new RegExp(`^${LEARNING_PASSWORD_PATTERN}$`);
 export const ACCOUNT_CATEGORIES = ['a', 'b'] as const;
 const categorySampleKinds = ['guide', 'hint'] as const;
 
-/** 登録時に選択し、区分別の情報取得の認可に使う学習用区分。 */
+/** 本人のアカウントに設定し、区分別の情報取得の認可に使う学習用区分。 */
 export type AccountCategory = (typeof ACCOUNT_CATEGORIES)[number];
 /** 同じ区分について画面の二つのボタンから取得するメモの種類。 */
 export type CategorySampleKind = (typeof categorySampleKinds)[number];
@@ -26,6 +26,8 @@ export type RegisterAccountRequest = { username: string; category: AccountCatego
 export type RegisterAccountResponse = { username: string; password: string };
 export type LoginRequest = { username: string; password: string };
 export type CurrentAccountResponse = { username: string; category: AccountCategory };
+/** 本人が指定する変更先の学習用区分。 */
+export type ChangeAccountCategoryRequest = { category: AccountCategory };
 /** サーバーが取得を許可した対象と、そのメモの本文。 */
 export type CategorySampleResponse = {
   category: AccountCategory;
