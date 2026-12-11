@@ -1,15 +1,17 @@
 /*
- * 登録・ログイン・本人確認・ログアウト・アカウント削除の認証と永続化の処理を組み合わせる。
+ * 登録・ログイン・本人確認・ログアウト・区分変更・アカウント削除の認証と永続化の処理を組み合わせる。
  */
 
 import 'server-only';
 
-import type { AccountCategory } from '../contract';
+import type { AccountCategory, CurrentAccountResponse } from '../contract';
 import { generateLearningPassword, hashLearningPassword, verifyLearningPassword } from './password';
 import {
   deleteAccountForValidSession,
   findActiveAccountByUsername,
   insertAccountIfUsernameAvailable,
+  updateAccountCategoryForValidSession,
+  type AccountWriteResult,
 } from './repositories/account-repository';
 import {
   createSessionForActiveAccount,
@@ -82,16 +84,41 @@ export async function revokeCurrentSession(token: string | undefined): Promise<v
 }
 
 /**
+ * 有効なセッションにひも付く本人の区分変更を依頼する。
+ *
+ * @param token 現在のブラウザが送ったセッション Cookie の値。
+ * @param confirmedAccount 画面の ETag と一致した本人情報。
+ * @param category 入力を検証済みの変更先の区分。
+ * @returns 変更操作の完了、未認証、またはロック後の本人情報の不一致。
+ * @throws DB での照合または更新に失敗した場合。
+ */
+export async function changeCurrentAccountCategory(
+  token: string | undefined,
+  confirmedAccount: CurrentAccountResponse,
+  category: AccountCategory,
+): Promise<AccountWriteResult> {
+  if (!isSessionTokenFormat(token)) {
+    return { kind: 'unauthenticated' };
+  }
+
+  return updateAccountCategoryForValidSession(hashSessionToken(token), confirmedAccount, category);
+}
+
+/**
  * セッショントークンを根拠に、本人のアカウントと全セッションの削除を依頼する。
  *
  * @param token 現在のブラウザが送ったセッション Cookie の値。
- * @returns 削除を確定した場合は `true`。有効なセッションとアカウントを確認できない場合は `false`。
+ * @param confirmedAccount 画面の ETag と一致した本人情報。
+ * @returns 削除の完了、未認証、またはロック後の本人情報の不一致。
  * @throws DB での照合または削除に失敗した場合。
  */
-export async function deleteCurrentAccount(token: string | undefined): Promise<boolean> {
+export async function deleteCurrentAccount(
+  token: string | undefined,
+  confirmedAccount: CurrentAccountResponse,
+): Promise<AccountWriteResult> {
   if (!isSessionTokenFormat(token)) {
-    return false;
+    return { kind: 'unauthenticated' };
   }
 
-  return deleteAccountForValidSession(hashSessionToken(token));
+  return deleteAccountForValidSession(hashSessionToken(token), confirmedAccount);
 }

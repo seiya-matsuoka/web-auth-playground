@@ -15,6 +15,7 @@ import {
   type AuthErrorCode,
   type CategorySampleKind,
   type CategorySampleResponse,
+  type ChangeAccountCategoryRequest,
   type CurrentAccountResponse,
   type LoginRequest,
   type RegisterAccountRequest,
@@ -58,7 +59,7 @@ export async function getCurrentAccount(signal: AbortSignal): Promise<CurrentAcc
     }
 
     if (response.status === 200) {
-      // 画面に表示するユーザー名・区分と、削除の確定時に使う ETag を同じ応答から取得する。
+      // 画面に表示するユーザー名・区分と、変更・削除に使う ETag を同じ応答から取得する。
       const body: unknown = await response.json();
       const etag = response.headers.get('ETag');
       if (
@@ -205,6 +206,20 @@ export function requestLogout(signal: AbortSignal): Promise<NoContentResult> {
   return requestNoContent('/api/logout', { method: 'POST', signal });
 }
 
+/** 画面に表示した本人情報に対応する ETag を条件として、区分変更を依頼する。 */
+export function requestAccountCategoryChange(
+  input: ChangeAccountCategoryRequest,
+  etag: string,
+  signal: AbortSignal,
+): Promise<NoContentResult> {
+  return requestNoContent('/api/me', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'If-Match': etag },
+    body: JSON.stringify(input),
+    signal,
+  });
+}
+
 /** 画面に表示した本人情報に対応する ETag を条件として、アカウント削除を依頼する。 */
 export function requestAccountDeletion(
   etag: string,
@@ -225,14 +240,13 @@ function jsonPostOptions(
   };
 }
 
-/** Cookie が更新される操作は、API が規定する 204 を受け取った時点で成功とする。 */
+/** 本文のない 204 を成功とする変更 API を呼び、拒否時は共通のエラー応答を確認する。 */
 async function requestNoContent(
   path: '/api/login' | '/api/logout' | '/api/me',
   options: RequestInit,
 ): Promise<NoContentResult> {
   try {
     const response = await fetch(path, options);
-    // Cookie の更新はブラウザが応答ヘッダーから処理するため、画面にはステータスで成功を伝える。
     return response.status === 204 ? { kind: 'success' } : await readAuthFailure(response);
   } catch {
     return { kind: 'failure' };
