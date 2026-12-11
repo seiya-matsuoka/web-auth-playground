@@ -66,6 +66,13 @@ export const authMessages = {
       unavailable: '有効アカウント数を取得できませんでした。もう一度お試しください。',
     },
   },
+  accountCategoryChange: {
+    target: '変更先の区分',
+    submit: '区分を変更',
+    invalidInput: '変更先の区分を確認してください。',
+    reconfirm: '現在の本人情報を確認し、変更先の区分を選び直してください。',
+    failure: '区分変更の結果を確認できませんでした。現在の区分を確認してください。',
+  },
   accountDeletion: {
     open: 'アカウントを削除',
     title: 'アカウントの削除を確認',

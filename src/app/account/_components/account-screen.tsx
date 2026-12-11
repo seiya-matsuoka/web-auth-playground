@@ -1,5 +1,9 @@
 'use client';
 
+/*
+ * 本人情報の取得結果に応じて、本人情報パネルとセッション確認の表示を切り替える。
+ */
+
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -13,7 +17,7 @@ import { SignedInPanel } from './signed-in-panel';
 export function AccountScreen() {
   const router = useRouter();
   const { result, retry } = useCurrentAccount();
-  const [needsDeletionConfirmation, setNeedsDeletionConfirmation] = useState(false);
+  const [recheckMessage, setRecheckMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (result.kind === 'unauthenticated') {
@@ -21,24 +25,21 @@ export function AccountScreen() {
     }
   }, [result.kind, router]);
 
-  function recheckAccountAfterDeletionRejection() {
-    // 本人確認をやり直して、以前の本人情報と開いていた削除確認を表示から外す。
-    setNeedsDeletionConfirmation(true);
+  function recheckAccount(message?: string) {
+    // 再確認中はパネルを外し、以前の区分・取得結果・削除確認を破棄する。
+    setRecheckMessage(message ?? null);
     retry();
   }
 
   if (result.kind === 'authenticated') {
     return (
       <div data-account-category={result.account.category} className="grid gap-3">
-        {needsDeletionConfirmation && (
-          <Notice kind="error">{authMessages.accountDeletion.reconfirm}</Notice>
-        )}
+        {recheckMessage && <Notice kind="error">{recheckMessage}</Notice>}
         <SignedInPanel
           username={result.account.username}
           category={result.account.category}
           etag={result.etag}
-          onDeletionConfirmationRejected={recheckAccountAfterDeletionRejection}
-          onSessionInvalid={retry}
+          onAccountRecheck={recheckAccount}
         />
       </div>
     );

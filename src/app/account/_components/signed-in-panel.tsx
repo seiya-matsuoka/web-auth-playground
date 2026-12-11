@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Panel } from '../../../components/layout/panel';
 import { Button } from '../../../components/ui/button';
 import { Notice } from '../../../components/ui/notice';
-import { requestAccountDeletion, requestLogout } from '../../../features/auth/client/auth-api';
+import {
+  requestAccountCategoryChange,
+  requestAccountDeletion,
+  requestLogout,
+} from '../../../features/auth/client/auth-api';
 import { useAuthMutation } from '../../../features/auth/client/hooks/use-auth-mutation';
 import { authMessages, getAuthErrorMessage } from '../../../features/auth/client/messages.ja';
 import {
@@ -12,27 +16,22 @@ import {
   type SessionEndReason,
 } from '../../../features/auth/client/providers/session-end-notice';
 import type { AccountCategory } from '../../../features/auth/contract';
+import { AccountCategorySelect } from '../../_components/account-category-select';
 import { CategoryInformationSection } from './category-information-section';
 
 type SignedInPanelProps = {
   username: string;
   category: AccountCategory;
   etag: string;
-  onDeletionConfirmationRejected: () => void;
-  onSessionInvalid: () => void;
+  onAccountRecheck: (message?: string) => void;
 };
 
-/** 本人情報と削除の確認を表示し、ログアウトまたはアカウント削除の結果に応じて案内する。 */
-export function SignedInPanel({
-  username,
-  category,
-  etag,
-  onDeletionConfirmationRejected,
-  onSessionInvalid,
-}: SignedInPanelProps) {
+/** 本人情報を表示し、区分変更・ログアウト・本人削除の操作を扱う。 */
+export function SignedInPanel({ username, category, etag, onAccountRecheck }: SignedInPanelProps) {
   const router = useRouter();
   const { announce } = useSessionEndNotice();
   const { pending, runMutation } = useAuthMutation();
+  const [nextCategory, setNextCategory] = useState(category);
   const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -62,6 +61,41 @@ export function SignedInPanel({
     setConfirmingDeletion(false);
   }
 
+  function changeCategory() {
+    if (busy || nextCategory === category) {
+      return;
+    }
+
+    void runMutation(async (signal) => {
+      setError(null);
+      const result = await requestAccountCategoryChange({ category: nextCategory }, etag, signal);
+      if (signal.aborted) {
+        return;
+      }
+
+      if (result.kind === 'success' || result.code === 'UNAUTHENTICATED') {
+        onAccountRecheck();
+        return;
+      }
+
+      switch (result.code) {
+        case 'PRECONDITION_FAILED':
+        case 'PRECONDITION_REQUIRED':
+          onAccountRecheck(authMessages.accountCategoryChange.reconfirm);
+          return;
+        case 'INVALID_INPUT':
+          setError(authMessages.accountCategoryChange.invalidInput);
+          return;
+        case 'FORBIDDEN_ORIGIN':
+          setError(getAuthErrorMessage(result.code, authMessages.accountCategoryChange.failure));
+          return;
+        default:
+          // 応答から変更結果を判断できない場合は、再操作の前に DB の現在の区分を取得する。
+          onAccountRecheck(authMessages.accountCategoryChange.failure);
+      }
+    });
+  }
+
   function endSession(reason: SessionEndReason) {
     if (busy) {
       return;
@@ -89,7 +123,7 @@ export function SignedInPanel({
           deletingAccount &&
           (result.code === 'PRECONDITION_FAILED' || result.code === 'PRECONDITION_REQUIRED')
         ) {
-          onDeletionConfirmationRejected();
+          onAccountRecheck(authMessages.accountDeletion.reconfirm);
           return;
         }
 
@@ -142,10 +176,21 @@ export function SignedInPanel({
             </section>
           ) : (
             <>
+              <div className="grid gap-2">
+                <AccountCategorySelect
+                  label={authMessages.accountCategoryChange.target}
+                  value={nextCategory}
+                  onCategoryChange={setNextCategory}
+                  disabled={busy}
+                />
+                <Button onClick={changeCategory} disabled={busy || nextCategory === category}>
+                  {authMessages.accountCategoryChange.submit}
+                </Button>
+              </div>
               <CategoryInformationSection
                 category={category}
                 disabled={busy}
-                onUnauthenticated={onSessionInvalid}
+                onUnauthenticated={onAccountRecheck}
               />
               <div className="flex flex-wrap gap-3">
                 <Button onClick={() => endSession('logout')} disabled={busy}>

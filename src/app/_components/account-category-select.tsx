@@ -12,7 +12,7 @@ type AccountCategorySelectProps = {
   disabled?: boolean;
 };
 
-/** 登録と区分別の情報取得で使う共通の区分選択欄。 */
+/** 登録、本人区分の変更、区分別の情報取得で使う共通の区分選択欄。 */
 export function AccountCategorySelect({
   label,
   value,
