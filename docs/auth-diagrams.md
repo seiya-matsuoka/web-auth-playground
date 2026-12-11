@@ -1,8 +1,8 @@
 # web-auth-playground 認証フローの構成図
 
-登録・ログイン・本人情報の取得・ログアウトと、区分専用メモ・有効アカウント数の取得について、画面の部品とサーバー側のモジュールの関係を示す。
+登録・ログイン・本人情報の取得・ログアウト、本人区分の変更と本人削除、区分専用メモと有効アカウント数の取得について、画面の部品とサーバー側のモジュールの関係を示す。
 API の入出力、データベース、認証の判定条件は [認証・認可設計](./auth-design.md) を参照する。
-その後に追加した削除の流れは [本人によるアカウント削除](./auth-design.md#本人によるアカウント削除) を参照する。
+削除の確定と通知の流れは [本人によるアカウント削除](./auth-design.md#本人によるアカウント削除) を参照する。
 
 ## 画面とコンポーネントの関係
 
@@ -43,6 +43,7 @@ flowchart TD
 
     AccountPage --> AccountScreen
     AccountScreen -->|認証済み| SignedInPanel
+    SignedInPanel -->|本人の変更先| CategorySelect
     SignedInPanel -->|通常表示| CategoryInformationSection
     CategoryInformationSection -->|メモと件数の取得先| CategorySelect
     LoginGate -->|確認中・確認不能| SessionCheckPanel
@@ -51,10 +52,12 @@ flowchart TD
 ```
 
 - フォームの共通レイアウトは `AuthFormUsernameProvider` を通じて、`LoginForm` と `RegistrationFlow` で使うユーザー名を保持する。 [フォームの共通レイアウト](<../src/app/(auth-forms)/layout.tsx>)
-- ルートレイアウトの `SessionEndNoticeProvider` は、`SignedInPanel` が登録したログアウト成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
+- ルートレイアウトの `SessionEndNoticeProvider` は、`SignedInPanel` が登録したログアウト・本人削除の成功通知を、遷移先の `LoginForm` に渡す。 [ルートレイアウト](../src/app/layout.tsx)
 - `SignedOutOnly` と `AccountScreen` は `useCurrentAccount` で本人確認を行い、確認不能の場合は `SessionCheckPanel` で再試行を案内する。 [本人確認の Hook](../src/features/auth/client/hooks/use-current-account.ts)
-- `AccountCategorySelect` は登録時の区分と、メモ・件数を取得する区分の選択に使う。
+- `AccountCategorySelect` は登録時の区分、本人の変更先、メモ・件数の取得先の選択に使う。
   `CategoryInformationSection` はメモと件数で取得先・通信中の状態・結果欄を共有し、API の許可・拒否を表示する。 [区分の選択欄](../src/app/_components/account-category-select.tsx) · [区分別の情報の取得と結果表示](../src/app/account/_components/category-information-section.tsx)
+- 区分変更後は `SignedInPanel` から `AccountScreen` に本人確認の再実行を依頼する。
+  再取得した区分でパネルを表示し、変更先と取得先を初期化する。 [変更操作](../src/app/account/_components/signed-in-panel.tsx) · [本人情報画面](../src/app/account/_components/account-screen.tsx)
 - 画面の表示文言は `client/messages.ja.ts` に置き、タイトルの文言はページのメタデータからも参照する。 [画面用の文言](../src/features/auth/client/messages.ja.ts)
 
 ログイン済みで `/login` や `/register` を開くと `/account` へ移る。
@@ -68,17 +71,18 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Routes["Route Handler<br/>POST /api/accounts ・ POST /api/login<br/>GET /api/me ・ POST /api/logout"]
+    Routes["Route Handler<br/>POST /api/accounts ・ POST /api/login ・ POST /api/logout"]
+    MeRoute["Route Handler<br/>GET ・ PATCH ・ DELETE /api/me"]
     SampleRoute["Route Handler<br/>GET /api/categories/{category}/samples/{sample}"]
     CountRoute["Route Handler<br/>GET /api/categories/{category}/active-account-count"]
     Http["server/http<br/>リクエスト・応答・Cookie"]
-    UseCases["use-cases.ts<br/>登録・ログイン・本人確認・ログアウト"]
+    UseCases["use-cases.ts<br/>登録・ログイン・本人確認・ログアウト<br/>区分変更・本人削除"]
     CategorySamples["category-samples.ts<br/>メモの取得を認可"]
     ActiveAccountCount["active-account-count.ts<br/>有効アカウント数の取得を認可"]
     CategorySampleTexts["server/messages.ja.ts<br/>メモの日本語本文"]
     Password["password.ts<br/>パスワードの生成・ハッシュ化・照合"]
     SessionToken["session-token.ts<br/>トークンの生成・形式確認・ハッシュ化"]
-    AccountRepository["account-repository.ts<br/>アカウントの登録・取得"]
+    AccountRepository["account-repository.ts<br/>アカウントの登録・取得・区分変更・削除"]
     SessionRepository["session-repository.ts<br/>セッションの作成・照合・失効<br/>有効アカウント数の集計"]
     Connection["infrastructure/postgres.ts<br/>接続プール"]
     Environment["infrastructure/env.ts<br/>実行時設定"]
@@ -86,6 +90,8 @@ flowchart TD
 
     Routes --> Http
     Routes --> UseCases
+    MeRoute --> Http
+    MeRoute --> UseCases
     SampleRoute --> Http
     SampleRoute --> CategorySamples
     CountRoute --> Http
@@ -105,9 +111,12 @@ flowchart TD
     Connection --> Database
 ```
 
-各 Route Handler が HTTP の入出力を扱い、対応するユースケースを呼び出す。 [登録](../src/app/api/accounts/route.ts)、[ログイン](../src/app/api/login/route.ts)、[本人確認](../src/app/api/me/route.ts)、[ログアウト](../src/app/api/logout/route.ts)
+各 Route Handler が HTTP の入出力を扱い、対応するユースケースを呼び出す。 [登録](../src/app/api/accounts/route.ts)、[ログイン](../src/app/api/login/route.ts)、[本人情報・区分変更・本人削除](../src/app/api/me/route.ts)、[ログアウト](../src/app/api/logout/route.ts)
 
 ユースケースが認証処理を組み立て、リポジトリが SQL を実行する。 [認証ユースケース](../src/features/auth/server/use-cases.ts)、[アカウントのリポジトリ](../src/features/auth/server/repositories/account-repository.ts)、[セッションのリポジトリ](../src/features/auth/server/repositories/session-repository.ts)、[初期スキーマ](../db/schema.sql)
+
+区分変更と本人削除では、Route Handler が現在の本人情報と `If-Match` を照合する。
+アカウント用のリポジトリは、アカウント行と操作元セッション行を順にロックして本人情報と有効期限を再確認する。 [本人アカウントの書き込み前の照合](./auth-design.md#本人アカウントの書き込み前の照合)
 
 メモ取得では、Route Handler が渡す Cookie から本人の区分を取得し、取得先と一致した場合だけメモを返す。
 メモの日本語本文を `server/messages.ja.ts` に定義し、`category-samples.ts` が区分と種類に対応付ける。 [区分の照合とメモの選択](../src/features/auth/server/category-samples.ts) · [サーバー専用の文言](../src/features/auth/server/messages.ja.ts)
@@ -162,3 +171,48 @@ sequenceDiagram
 ```
 
 通信失敗、サーバーエラー、形式が合わない成功応答では、画面はセッションを確認できない状態を表示し、再試行を案内する。 [認証クライアント API](../src/features/auth/client/auth-api.ts)、[本人情報画面の表示制御](../src/app/account/_components/account-screen.tsx)
+
+## 区分変更から本人情報を再表示するまで
+
+本人情報画面からの区分変更リクエストと、書き込みが成功した場合の再取得を示す。
+
+```mermaid
+sequenceDiagram
+    participant UI as SignedInPanel / AccountScreen
+    participant Client as auth-api.ts
+    participant Route as /api/me の Route Handler
+    participant Auth as 認証処理・リポジトリ
+    participant DB as PostgreSQL
+
+    UI->>Client: 変更先の区分と表示中の ETag
+    Client->>Route: PATCH /api/me（Cookie と If-Match 付き）
+    Note over Route: Origin を確認
+    Route->>Auth: 有効なセッションと本人情報を取得
+    Auth->>DB: セッションと本人アカウントを照合
+    DB-->>Auth: 本人のユーザー名と区分
+    Auth-->>Route: 照合結果
+    Note over Route: 変更先の区分と If-Match を確認
+    Route->>Auth: 照合した本人情報と変更先を渡す
+    Auth->>DB: アカウント行、操作元セッション行を順にロック
+    Auth->>DB: 本人情報と双方の有効期限を再確認
+    alt 本人情報が一致し、双方が有効
+        Auth->>DB: 区分を変更してコミット
+        Auth-->>Route: 変更完了
+        Route-->>Client: 204
+        Client-->>UI: 本人情報の再取得を開始
+        UI->>Client: getCurrentAccount
+        Client->>Route: GET /api/me（同じ Cookie）
+        Route->>Auth: 保存後の本人情報を取得
+        Auth->>DB: セッションと本人アカウントを照合
+        DB-->>Auth: 新区分を含む本人情報
+        Auth-->>Route: 照合結果
+        Route-->>Client: 200 と本人情報、ETag
+        Client-->>UI: 新区分で画面を表示
+    else 本人情報が不一致、またはセッション・アカウントが無効
+        Auth-->>Route: 拒否理由
+        Route-->>Client: 412 または 401
+        Client-->>UI: 本人情報の再確認
+    end
+```
+
+同じアカウントの別セッションでも、変更が確定した後に送るメモ・件数の取得は新区分で認可する。 [本人によるアカウント区分変更](./auth-design.md#本人によるアカウント区分変更)
