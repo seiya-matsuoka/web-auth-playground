@@ -1,8 +1,9 @@
 /*
- * ログインの HTTP 入口として、入力の検証と認証結果に応じた Cookie の発行を担当する。
+ * ログインの HTTP 入口として、入力の検証、Cookie の発行、応答後の期限切れデータ削除の予約を担当する。
  */
 
 import { isLearningPasswordFormat, isValidUsernameFormat } from '../../../features/auth/contract';
+import { scheduleExpiredAuthDataCleanup } from '../../../features/auth/server/http/expired-auth-data-cleanup';
 import {
   readJsonObjectBody,
   withSameOriginCheck,
@@ -36,6 +37,7 @@ export function POST(request: Request) {
 
     const response = createNoStoreNoContentResponse();
     setSessionCookie(response, appOrigin, token);
+    scheduleExpiredAuthDataCleanup();
     return response;
   });
 }
