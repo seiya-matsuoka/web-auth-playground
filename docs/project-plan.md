@@ -278,6 +278,7 @@ Render の無料 Web Service の停止条件、Render 無料 Postgres の利用�
 続いて [本人によるアカウント区分変更](./auth-design.md#本人によるアカウント区分変更) を実装した。
 ローカルで、区分変更後の画面表示、既存セッションでのメモ・件数の認可と両区分の件数の増減、本人削除と競合した場合の応答を確認した。 [Issue #12](https://github.com/seiya-matsuoka/web-auth-playground/issues/12)
 
-次は、登録・ログインを契機とした [期限切れデータの自動削除](./auth-design.md#期限切れデータの自動削除) を扱う。
-詳細設計を確認した後、実装し、HTTP の応答とローカル DB の行の状態を照合する。 [Issue #6](https://github.com/seiya-matsuoka/web-auth-playground/issues/6)
+続いて、登録・ログインを契機とした [期限切れデータの自動削除](./auth-design.md#期限切れデータの自動削除) を実装した。
+ローカルで、登録・ログインの応答が削除完了より先に返ること、期限切れアカウントと不要なセッションの削除、削除後の同名再登録を確認した。
+同じインスタンスでの短時間の再操作や同時に起動した後続の削除処理が見送られること、失敗時にロールバックされて次の試行で削除できることも確認した。 [Issue #6](https://github.com/seiya-matsuoka/web-auth-playground/issues/6)
 過去の削除件数の集計・表示は追加候補に残す。
