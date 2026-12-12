@@ -243,6 +243,12 @@ API の入出力、DB のテーブルと制約、処理の責務、画面遷移�
 スタイリングは CSS Modules も検討し、これまでの開発経験を活かせる Tailwind CSS と、共通の値や区分テーマを管理できる CSS 変数の組み合わせを採用した。
 技術の参考にした過去の個人開発は、React・Express の [reading-log-app](https://github.com/seiya-matsuoka/reading-log-app)、Next.js・Neon の [football-moment-archive](https://github.com/seiya-matsuoka/football-moment-archive)、React・TypeScript・Vite の [random-cool-color-generator](https://github.com/seiya-matsuoka/random-cool-color-generator) である。
 
+### 期限切れデータの削除方式
+
+当初は、期限切れのアカウントと不要なセッションを定期的に削除する仕組みを公開前に用意する方針だった。
+期限に達した時点でサーバーが利用を拒否でき、物理削除や同名での再登録までに時間がかかることも許容できるため、登録・ログインの応答後に条件を満たす回で削除する方式に変更した。
+削除の試行に間隔を設け、短時間に登録やログインが続いた場合の追加の DB アクセスを抑える。 [期限切れデータの自動削除](./auth-design.md#期限切れデータの自動削除)
+
 ### 公開先・オリジンの比較
 
 デプロイの単位と、ブラウザから見たオリジンは別である。

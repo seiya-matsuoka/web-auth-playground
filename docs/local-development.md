@@ -121,6 +121,10 @@ npm.cmd run verify
 `main` 向け PR の GitHub Actions も、`npm ci` の後に同じ `npm run verify` を実行する。
 DB への疎通は、[PostgreSQL の起動と疎通確認](#postgresql-の起動と疎通確認) の手順でローカル環境から確認する。
 
+ローカルの一括検証が、今回の変更に関係しない Git 管理外の実行環境用ファイルだけに対する書式や lint の指摘で止まる場合は、追跡対象と今回追加したファイルに絞って書式と lint を確認する。
+型チェックと標準ビルドは `npm.cmd run typecheck` と `npm.cmd run build` で個別に実行する。
+一括検証が止まった理由と、個別に確認した範囲・結果を記録する。
+
 Windows で標準の Turbopack ビルドが `argon2` のジャンクション作成時にアクセス拒否となる場合は、`npm.cmd run check` と `npm.cmd run build -- --webpack` で切り分ける。
 標準ビルド、Webpack での代替ビルド、GitHub Actions の結果は、それぞれの実行結果を報告する。
 
