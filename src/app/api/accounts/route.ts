@@ -1,5 +1,5 @@
 /*
- * アカウント登録の HTTP 入口として、ユーザー名と区分の検証、登録結果の応答を担当する。
+ * アカウント登録の HTTP 入口として、入力の検証、登録結果の応答、応答後の期限切れデータ削除の予約を担当する。
  */
 
 import {
@@ -7,6 +7,7 @@ import {
   isValidUsernameFormat,
   type RegisterAccountResponse,
 } from '../../../features/auth/contract';
+import { scheduleExpiredAuthDataCleanup } from '../../../features/auth/server/http/expired-auth-data-cleanup';
 import {
   readJsonObjectBody,
   withSameOriginCheck,
@@ -34,13 +35,18 @@ export function POST(request: Request) {
 
     const account = await registerAccount(body.username, body.category);
     if (!account) {
-      return createAuthErrorResponse('USERNAME_TAKEN');
+      const response = createAuthErrorResponse('USERNAME_TAKEN');
+      // 期限切れの同名行が残っている場合も、重複の応答後に削除を試みる。
+      scheduleExpiredAuthDataCleanup();
+      return response;
     }
 
-    const response: RegisterAccountResponse = {
+    const responseBody: RegisterAccountResponse = {
       username: account.username,
       password: account.password,
     };
-    return createNoStoreJsonResponse(response, 201);
+    const response = createNoStoreJsonResponse(responseBody, 201);
+    scheduleExpiredAuthDataCleanup();
+    return response;
   });
 }
